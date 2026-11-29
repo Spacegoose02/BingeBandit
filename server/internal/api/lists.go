@@ -135,6 +135,8 @@ func (s *Server) createPlaylist(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name    string  `json:"name"`
 		ItemIDs []int64 `json:"itemIds"`
+		// Smart makes a smart playlist, which fills itself from the rule.
+		Smart *store.SmartPlaylist `json:"smart"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid body")
@@ -145,18 +147,36 @@ func (s *Server) createPlaylist(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "name the playlist")
 		return
 	}
-	uid := currentUser(r).ID
+	u := currentUser(r)
+	uid := u.ID
 	ids, err := s.playableIDs(uid, req.ItemIDs)
 	if err != nil {
 		writeStoreErr(w, err)
 		return
+	}
+	if req.Smart != nil {
+		if !s.checkSmartRule(w, u, &req.Smart.Rule) {
+			return
+		}
+		if err := s.checkSmartItems(uid, req.Smart); err != nil {
+			writeStoreErr(w, err)
+			return
+		}
+		req.Smart.Pinned = append(req.Smart.Pinned, ids...)
 	}
 	p, err := s.Store.CreatePlaylist(uid, name)
 	if err != nil {
 		writeStoreErr(w, err)
 		return
 	}
-	if len(ids) > 0 {
+	if req.Smart != nil {
+		if err := s.Store.SetSmart(p.ID, *req.Smart); err != nil {
+			s.Store.DeletePlaylist(p.ID)
+			writeStoreErr(w, err)
+			return
+		}
+		p, _ = s.Store.Playlist(uid, p.ID)
+	} else if len(ids) > 0 {
 		if _, err := s.Store.AddToPlaylist(p.ID, ids); err != nil {
 			writeStoreErr(w, err)
 			return
@@ -341,6 +361,18 @@ func (s *Server) addToPlaylist(w http.ResponseWriter, r *http.Request) {
 		writeStoreErr(w, err)
 		return
 	}
+	// Added by hand to a smart playlist: it stays even if the rule doesn't
+	// find it, and takes its place in show order.
+	if p.Smart {
+		if err := s.Store.PinToSmart(p.ID, ids); err != nil {
+			writeStoreErr(w, err)
+			return
+		}
+		if err := s.Store.SyncSmartPlaylist(p.ID); err != nil {
+			writeStoreErr(w, err)
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]int{"added": added})
 }
 
@@ -353,6 +385,13 @@ func (s *Server) removeFromPlaylist(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		writeErr(w, http.StatusBadRequest, "bad item id")
 		return
+	}
+	// Taken out of a smart playlist: it stays out, even if the rule finds it.
+	if p.Smart {
+		if err := s.Store.ExcludeFromSmart(p.ID, item); err != nil {
+			writeStoreErr(w, err)
+			return
+		}
 	}
 	if err := s.Store.RemoveFromPlaylist(p.ID, item); err != nil {
 		writeStoreErr(w, err)
@@ -371,6 +410,10 @@ func (s *Server) reorderPlaylist(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if p.Smart {
+		writeErr(w, http.StatusBadRequest, "a smart playlist keeps its titles in show and episode order")
 		return
 	}
 	if err := s.Store.ReorderPlaylist(p.ID, req.ItemIDs); err != nil {

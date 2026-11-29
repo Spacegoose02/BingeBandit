@@ -138,6 +138,8 @@ A profile is its own user under an account (`ownerId` and `profileName` on the u
 | GET / POST / DELETE | `/watchlist`, `/watchlist/{id}` | Your watchlist. |
 | DELETE | `/continue/{id}` | Take a movie, or a show (by the show or any of its episodes), off your Continue Watching until you play it again. |
 | GET / POST / PUT / DELETE | `/playlists`, `/playlists/{id}`, `/playlists/{id}/items`, `/playlists/{id}/order` | Playlists. |
+| POST | `/playlists/smart/preview` | `{rule, pinned}` → `{rows: [{item, word, field, pinned}], more}`: what a smart playlist rule finds, for the builder. `rule` is `{terms, exclude, libraryIds, episodes, movies}`; words match whole words in an episode's title, plot or show name and a movie's title, plot or TMDB keywords (a trailing `*` matches word starts). `field` is `title`, `plot`, `keyword` or `show`. 400 for a library the caller can't see or that isn't movies or TV. `more` when cut at 3,000. |
+| GET / PUT | `/playlists/{id}/smart` | A smart playlist's `{rule, pinned, excluded}`; PUT saves them and refills it (and turns a plain playlist into a smart one). `POST /playlists` takes the same object as `smart` to create one. On a smart playlist, adding items pins them, removing one excludes it, and `/order` answers 400 (it keeps show and episode order). `Playlist.smart` marks one. |
 | GET | `/profiles`, `/profiles/{username}` | Public profiles and stats. |
 
 Image URLs in responses are already paths on this server (e.g. `/api/images/tmdb/abc.jpg`); add `?w=w342` (TMDB sizes) to get a smaller one.

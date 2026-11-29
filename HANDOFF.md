@@ -2,7 +2,7 @@
 
 Where BingeBandit stands, written so the next person (or AI session) can pick it up cold. Read **Start here** first; everything under **Log** is the history of each piece of work, newest first, with what was and wasn't tested.
 
-_Last updated: 2026-11-28. Latest release v0.59.0, 62 schema migrations._
+_Last updated: 2026-11-29. Latest release v0.59.0, 63 schema migrations._
 
 
 ## Start here
@@ -69,6 +69,17 @@ Most outside services and all hardware were only tested against fakes. These are
 Add a dated `##` section at the top of the log (right under `# Log`, not above **Start here**) for each piece of work: what changed (with file and function names), the migration number if any, and what was and wasn't tested. Update **Open work** and **Never tried for real** when they change, and the date and release line above.
 
 # Log
+
+## Smart playlists: find Christmas episodes for a holiday channel (2026-11-29, migration 63)
+
+Michael asked for what ChannelsDVR and ErsatzTV have: a way to find holiday episodes across the library and make a channel of them. Picking libraries (just Kids TV, or TV and Kids TV together) was a must, and he wanted to add episodes by hand too.
+
+- **Migration 63:** `playlists.rule` (JSON `store.SmartRule`, empty for a plain playlist), `playlist_rule_items` (titles pinned by hand, or excluded with `pinned = 0`), and `items.keywords` (a movie's TMDB keywords, `''` until fetched).
+- **Store** (`store/smartlists.go`): `SmartMatches` narrows with LIKE and then matches whole words (`termPattern`; a trailing `*` matches word starts) in an episode's title, plot (overview and tagline) and show name, and a movie's title, plot and keywords; exclude words drop a title. Smart playlists are materialized: `SyncSmartPlaylist` rewrites `playlist_items` as matches + pins − exclusions in show/season/episode order, so playback, sharing, the TV apps and custom channels (`ResolveSource` type `playlist`) needed no change. `SyncSmartPlaylists(libraryID)` runs after every scan job (`library.Scanner.start`). Matching uses the owner's view (`visible`).
+- **API** (`api/smartlists.go`, `api/lists.go`): `POST /api/playlists/smart/preview`, `GET/PUT /api/playlists/{id}/smart`, `POST /api/playlists` with `smart`. On a smart playlist adding pins, removing excludes, reordering is refused. Content sources say "your smart playlist".
+- **Keywords:** `TMDB.Movie` appends `keywords`; `refreshMovie` saves them; `Service.backfillKeywords` fetches them once for movies matched before (one TMDB call per movie, at the end of each library's metadata step). Shows' keywords aren't kept: they describe the whole series, so matching them would pull in every episode.
+- **Web:** `SmartPlaylistEditor` (words with holiday presets, exclude words, libraries, episodes/movies, live preview grouped by show with tick boxes and the word that matched). Playlists page: **New smart playlist**; a smart playlist's page has **Edit words** and no move buttons.
+- **Tested:** `go vet`, `go test ./...` (`TestSmartPlaylists`, `TestSmartPlaylistAPI`), web typecheck and build, and the builder in a browser against a local server with made-up shows (screenshots in the project thread). **Not tried:** a real library's size (the preview caps at 3,000 rows), TMDB keyword fetching against the real API, the TV apps (they see a smart playlist as a plain one, which is fine) or a custom channel actually playing one.
 
 ## Pick the library a request lands in (2026-11-28, migration 62)
 

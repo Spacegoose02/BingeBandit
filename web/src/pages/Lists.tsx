@@ -5,6 +5,7 @@ import { favoritesChanged } from '../components/AddToPlaylist'
 import { PosterCard } from '../components/Cards'
 import { Icon } from '../components/Icon'
 import { Modal } from '../components/Modal'
+import { SmartPlaylistEditor } from '../components/SmartPlaylistEditor'
 import { useApi, useDocumentTitle } from '../hooks'
 import { episodeLabel, formatRuntime } from '../format'
 import type { Item, Playlist } from '../types'
@@ -92,6 +93,8 @@ export function PlaylistsPage() {
   const { data, reload } = useApi<Playlist[]>('/api/playlists')
   const { data: shared } = useApi<Playlist[]>('/api/playlists/shared')
   const [name, setName] = useState('')
+  const [building, setBuilding] = useState(false)
+  const nav = useNavigate()
   const create = async () => {
     if (!name.trim()) return
     await api.post('/api/playlists', { name })
@@ -116,8 +119,19 @@ export function PlaylistsPage() {
           <button className="btn btn-primary" disabled={!name.trim()}>
             <Icon name="plus" size={18} /> Create
           </button>
+          <button type="button" className="btn btn-glass" onClick={() => setBuilding(true)} title="Fills itself with episodes and movies that mention words like Christmas">
+            <Icon name="search" size={18} /> New smart playlist
+          </button>
         </form>
       </header>
+      {building && (
+        <SmartPlaylistEditor
+          onClose={(saved) => {
+            setBuilding(false)
+            if (saved) nav(`/playlist/${saved.id}`)
+          }}
+        />
+      )}
       {data?.length === 0 && <div className="empty">No playlists yet. Create one here, or use the + button on any movie, show or episode.</div>}
       <PlaylistGrid lists={data} />
       {!!shared?.length && (
@@ -141,6 +155,7 @@ function PlaylistGrid({ lists }: { lists?: Playlist[] | null }) {
           </div>
           <div className="card-title">{p.name}</div>
           <div className="card-sub">
+            {p.smart && 'Smart · '}
             {p.owner ? `From ${p.owner} · ` : p.shares ? 'Shared · ' : ''}
             {p.itemCount} items · {formatRuntime(Math.round(p.duration / 60))}
           </div>
@@ -210,6 +225,7 @@ export function PlaylistPage() {
   const nav = useNavigate()
   const { data, error, reload, setData } = useApi<{ playlist: Playlist; items: Item[] }>(`/api/playlists/${id}`)
   const [sharing, setSharing] = useState(false)
+  const [editing, setEditing] = useState(false)
   useDocumentTitle(data?.playlist.name)
   if (error) return <div className="page"><div className="empty">{error}</div></div>
   if (!data) return <div className="page-loading" />
@@ -246,7 +262,7 @@ export function PlaylistPage() {
     <div className="page">
       <header className="page-head">
         <div>
-          <div className="muted small">Playlist</div>
+          <div className="muted small">{playlist.smart ? 'Smart playlist' : 'Playlist'}</div>
           <h1>{playlist.name}</h1>
           <div className="muted">
             {playlist.owner && `From ${playlist.owner} · `}
@@ -262,7 +278,11 @@ export function PlaylistPage() {
               <button className="btn btn-glass btn-sm" onClick={() => setSharing(true)}>
                 <Icon name="users" size={16} /> {playlist.shares ? `Shared with ${playlist.shares}` : 'Share'}
               </button>
-              <button className="btn btn-glass btn-sm" onClick={rename}><Icon name="edit" size={16} /> Rename</button>
+              {playlist.smart ? (
+                <button className="btn btn-glass btn-sm" onClick={() => setEditing(true)}><Icon name="edit" size={16} /> Edit words</button>
+              ) : (
+                <button className="btn btn-glass btn-sm" onClick={rename}><Icon name="edit" size={16} /> Rename</button>
+              )}
               <button className="btn btn-glass btn-sm danger" onClick={destroy} aria-label="Delete playlist"><Icon name="trash" size={16} /></button>
             </>
           )}
@@ -276,6 +296,21 @@ export function PlaylistPage() {
             if (changed) reload()
           }}
         />
+      )}
+      {editing && (
+        <SmartPlaylistEditor
+          playlist={playlist}
+          onClose={(saved) => {
+            setEditing(false)
+            if (saved) reload()
+          }}
+        />
+      )}
+      {playlist.smart && mine && (
+        <p className="muted small">
+          Fills itself with episodes and movies that mention your words, and picks up new ones after each library scan. Removing one keeps it out; the + button on
+          any episode adds it by hand.
+        </p>
       )}
       {items.length === 0 && <div className="empty">This playlist is empty. Add things with the + button on any item page.</div>}
       <div className="panel list">
@@ -297,8 +332,10 @@ export function PlaylistPage() {
               </div>
               {mine && (
                 <>
+                  {!playlist.smart && <>
                   <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up"><Icon name="arrowUp" size={16} /></button>
                   <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label="Move down"><Icon name="arrowDown" size={16} /></button>
+                  </>}
                   <button className="icon-btn danger" onClick={() => remove(it.id)} aria-label="Remove from playlist"><Icon name="x" size={16} /></button>
                 </>
               )}

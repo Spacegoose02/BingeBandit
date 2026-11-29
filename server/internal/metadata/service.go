@@ -79,6 +79,9 @@ func (s *Service) RefreshLibrary(ctx context.Context, libraryID int64, force boo
 			progress(i+1, len(items))
 		}
 	}
+	if c != nil {
+		s.backfillKeywords(ctx, c, libraryID)
+	}
 	return nil
 }
 
@@ -327,7 +330,34 @@ func (s *Service) refreshMovie(ctx context.Context, c *TMDB, it *store.Item, id 
 			}
 		}
 	}
-	return s.st.UpdateMetadata(it.ID, u)
+	if err := s.st.UpdateMetadata(it.ID, u); err != nil {
+		return err
+	}
+	return s.st.SetKeywords(it.ID, names(m.Keywords.Keywords))
+}
+
+// backfillKeywords fetches TMDB keywords for a library's movies matched
+// before keywords were kept, so smart playlists can find them.
+func (s *Service) backfillKeywords(ctx context.Context, c *TMDB, libraryID int64) {
+	todo, err := s.st.MoviesNeedingKeywords(libraryID)
+	if err != nil {
+		log.Printf("metadata: keywords: %v", err)
+		return
+	}
+	for id, tmdb := range todo {
+		if ctx.Err() != nil {
+			return
+		}
+		kw, err := c.MovieKeywords(ctx, tmdb)
+		if err != nil {
+			log.Printf("metadata: keywords for movie %d: %v", tmdb, err)
+			continue
+		}
+		if err := s.st.SetKeywords(id, kw); err != nil {
+			log.Printf("metadata: keywords: %v", err)
+			return
+		}
+	}
 }
 
 func (s *Service) refreshShow(ctx context.Context, c *TMDB, it *store.Item, id int64) error {

@@ -115,6 +115,11 @@ type tmdbVideos struct {
 	} `json:"results"`
 }
 
+// tmdbKeywords is a movie's keywords ("christmas", "santa claus").
+type tmdbKeywords struct {
+	Keywords []named `json:"keywords"`
+}
+
 type named struct {
 	Name string `json:"name"`
 }
@@ -139,9 +144,10 @@ type tmdbMovie struct {
 		PosterPath   string `json:"poster_path"`
 		BackdropPath string `json:"backdrop_path"`
 	} `json:"belongs_to_collection"`
-	Credits      tmdbCredits `json:"credits"`
-	Images       tmdbImages  `json:"images"`
-	Videos       tmdbVideos  `json:"videos"`
+	Credits      tmdbCredits  `json:"credits"`
+	Images       tmdbImages   `json:"images"`
+	Videos       tmdbVideos   `json:"videos"`
+	Keywords     tmdbKeywords `json:"keywords"`
 	ReleaseDates struct {
 		Results []struct {
 			Country      string `json:"iso_3166_1"`
@@ -333,8 +339,18 @@ func (t *TMDB) Find(ctx context.Context, id, source string) (movie, show int64, 
 
 func (t *TMDB) Movie(ctx context.Context, id int64) (*tmdbMovie, error) {
 	var m tmdbMovie
-	q := url.Values{"append_to_response": {"credits,images,videos,release_dates"}, "include_image_language": {t.imageLang() + ",null"}}
+	q := url.Values{"append_to_response": {"credits,images,videos,release_dates,keywords"}, "include_image_language": {t.imageLang() + ",null"}}
 	return &m, t.get(ctx, fmt.Sprintf("/movie/%d", id), q, &m)
+}
+
+// MovieKeywords is a movie's TMDB keywords, for movies fetched before they
+// were kept.
+func (t *TMDB) MovieKeywords(ctx context.Context, id int64) ([]string, error) {
+	var k tmdbKeywords
+	if err := t.get(ctx, "/movie/"+strconv.FormatInt(id, 10)+"/keywords", nil, &k); err != nil {
+		return nil, err
+	}
+	return names(k.Keywords), nil
 }
 
 func (t *TMDB) Show(ctx context.Context, id int64) (*tmdbShow, error) {
