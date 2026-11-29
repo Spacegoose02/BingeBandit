@@ -415,7 +415,7 @@ function Problems({ admin, onChange }: { admin: boolean; onChange: () => void })
               <div className="request-poster">{p.poster ? <img src={img(p.poster, 'w92')} alt="" loading="lazy" /> : <Icon name="film" />}</div>
               <div className="grow">
                 <div>
-                  <Link to={`/item/${p.itemId}`}>{problemTitle(p)}</Link>
+                  {p.itemId ? <Link to={`/item/${p.itemId}`}>{problemTitle(p)}</Link> : <span title="Not in the library right now (a new copy is on its way)">{problemTitle(p)}</span>}
                 </div>
                 <div className="muted small">
                   {[problemNames[p.kind], admin && p.user, p.position ? `at ${clock(p.position)}` : '', day(p.createdAt)].filter(Boolean).join(' · ')}

@@ -1081,4 +1081,44 @@ CREATE TABLE playlist_rule_items (
 );
 ALTER TABLE items ADD COLUMN keywords TEXT NOT NULL DEFAULT '';
 `,
+	// 64: a problem report outlives its movie or episode. Getting a new
+	// copy (Cinemask's fix) deletes the old file, and a scan in between
+	// dropped the item and, with it, the report, so it could no longer be
+	// marked fixed. The report now keeps what it was about (item_id goes
+	// NULL when the item goes) and finds the new item by TMDB id, season
+	// and episode once it's in (Store.relinkProblems).
+	`
+CREATE TABLE problem_reports_new (
+	id           INTEGER PRIMARY KEY,
+	item_id      INTEGER REFERENCES items(id) ON DELETE SET NULL,
+	user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	kind         TEXT NOT NULL,
+	note         TEXT NOT NULL DEFAULT '',
+	position     REAL NOT NULL DEFAULT 0,
+	status       TEXT NOT NULL DEFAULT 'open',
+	reply        TEXT NOT NULL DEFAULT '',
+	created_at   INTEGER NOT NULL,
+	updated_at   INTEGER NOT NULL,
+	whole_season INTEGER NOT NULL DEFAULT 0,
+	remote_id    TEXT NOT NULL DEFAULT '',
+	remote_link  TEXT NOT NULL DEFAULT '',
+	item_kind    TEXT NOT NULL DEFAULT '',
+	title        TEXT NOT NULL DEFAULT '',
+	show_title   TEXT NOT NULL DEFAULT '',
+	tmdb_id      INTEGER NOT NULL DEFAULT 0,
+	season       INTEGER,
+	episode      INTEGER,
+	poster       TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO problem_reports_new (id, item_id, user_id, kind, note, position, status, reply, created_at, updated_at, whole_season, remote_id, remote_link,
+	item_kind, title, show_title, tmdb_id, season, episode, poster)
+SELECT p.id, p.item_id, p.user_id, p.kind, p.note, p.position, p.status, p.reply, p.created_at, p.updated_at, p.whole_season, p.remote_id, p.remote_link,
+	i.kind, i.title, COALESCE(sh.title, ''), CASE WHEN i.kind = 'episode' THEN COALESCE(sh.tmdb_id, 0) ELSE i.tmdb_id END,
+	i.season_number, i.episode_number, CASE WHEN i.poster != '' THEN i.poster ELSE COALESCE(sh.poster, '') END
+	FROM problem_reports p JOIN items i ON i.id = p.item_id LEFT JOIN items sh ON sh.id = i.show_id;
+DROP TABLE problem_reports;
+ALTER TABLE problem_reports_new RENAME TO problem_reports;
+CREATE INDEX problem_reports_status ON problem_reports(status, created_at);
+CREATE INDEX problem_reports_item ON problem_reports(item_id);
+`,
 }
