@@ -1091,6 +1091,7 @@ export interface RequestLimit {
 /** Someone saying a movie or episode has a problem. */
 export interface ProblemReport {
   id: number
+  /** 0 while the movie or episode is gone (its file was deleted to get a new copy). */
   itemId: number
   userId: number
   user: string

@@ -2,7 +2,7 @@
 
 Where BingeBandit stands, written so the next person (or AI session) can pick it up cold. Read **Start here** first; everything under **Log** is the history of each piece of work, newest first, with what was and wasn't tested.
 
-_Last updated: 2026-11-29. Latest release v0.60.0, 63 schema migrations._
+_Last updated: 2026-11-29. Latest release v0.60.0, 64 schema migrations._
 
 
 ## Start here
@@ -69,6 +69,15 @@ Most outside services and all hardware were only tested against fakes. These are
 Add a dated `##` section at the top of the log (right under `# Log`, not above **Start here**) for each piece of work: what changed (with file and function names), the migration number if any, and what was and wasn't tested. Update **Open work** and **Never tried for real** when they change, and the date and release line above.
 
 # Log
+
+## "Fixed" on a problem report said "not found" after New copy (2026-11-29, migration 64)
+
+Cinemask's fix for a report deletes the old file and grabs another. A scan in between (the watcher sees the delete) dropped the file-less episode, and `problem_reports.item_id ... ON DELETE CASCADE` took the report with it, so **Fixed** got `not found` (the list was still showing the row it loaded earlier) and the report could never be marked fixed when the new copy came in.
+
+- **Migration 64** rebuilds `problem_reports` with `item_id` nullable and `ON DELETE SET NULL`, and keeps what the report is about on the row (`item_kind`, `title`, `show_title`, `tmdb_id` (the movie's or the show's), `season`, `episode`, `poster`), filled from the item when it's made (`Store.ReportProblem`) and for existing rows by the migration.
+- `problemSelect` LEFT JOINs the item and falls back to those columns; `itemId` is 0 while the item is gone. `Store.relinkProblems` (run by `ProblemReport`/`ProblemReports`, so at least every 2 minutes through the plugin's sync) points a report at the new movie (TMDB id) or episode (show TMDB id + season + episode) once it's imported.
+- Merging duplicate movies now moves reports too (`mergeTables`). The reporter's notification links to the Requests page when there's no item; the web list shows the title without a link then.
+- **Tested:** `TestProblemReportOutlivesItsEpisode` (fails on main with "not found", passes now), `go test ./...`, web typecheck. Not tried on the real server. The Abbott Elementary report that hit this was already deleted by the cascade and can't come back.
 
 ## Smart playlists: find Christmas episodes for a holiday channel (2026-11-29, migration 63)
 

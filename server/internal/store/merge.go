@@ -56,7 +56,7 @@ type Merged struct {
 // item already has (the same user's watch state, say) stays with the
 // duplicate and goes when it is deleted.
 var mergeTables = []string{"watch_state", "watchlist", "favorites", "collection_items", "playlist_items", "markers",
-	"plays", "playout_items", "external_ratings", "recommendations"}
+	"plays", "playout_items", "external_ratings", "recommendations", "problem_reports"}
 
 type mergeCandidate struct {
 	id, tmdb         int64

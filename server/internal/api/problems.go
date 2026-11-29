@@ -189,8 +189,11 @@ func (s *Server) answerProblem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) notifyReporter(p *store.ProblemReport, title, body string) {
-	n := &store.Notification{UserID: p.UserID, Kind: "request", Title: title, Body: body,
-		Link: "/item/" + strconv.FormatInt(p.ItemID, 10), Image: p.Poster}
+	link := "/requests?tab=problems"
+	if p.ItemID != 0 {
+		link = "/item/" + strconv.FormatInt(p.ItemID, 10)
+	}
+	n := &store.Notification{UserID: p.UserID, Kind: "request", Title: title, Body: body, Link: link, Image: p.Poster}
 	if err := s.notify(n); err != nil {
 		slog.Warn("notification", "err", err)
 	}
