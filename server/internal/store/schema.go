@@ -1067,4 +1067,18 @@ CREATE TABLE continue_hidden (
 	`
 ALTER TABLE title_requests ADD COLUMN library_id INTEGER NOT NULL DEFAULT 0;
 `,
+	// 63: smart playlists. rule is the JSON SmartRule (empty for a plain
+	// playlist); playlist_rule_items are the titles added by hand (pinned)
+	// or taken out (pinned = 0) on top of what the rule finds. keywords are
+	// a movie's TMDB keywords, '' until they've been fetched.
+	`
+ALTER TABLE playlists ADD COLUMN rule TEXT NOT NULL DEFAULT '';
+CREATE TABLE playlist_rule_items (
+	playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+	item_id     INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+	pinned      INTEGER NOT NULL,
+	PRIMARY KEY (playlist_id, item_id)
+);
+ALTER TABLE items ADD COLUMN keywords TEXT NOT NULL DEFAULT '';
+`,
 }

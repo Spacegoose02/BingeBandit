@@ -54,9 +54,11 @@ type Playlist struct {
 	Owner string `json:"owner,omitempty"`
 	// Shares is how many people the owner shared it with.
 	Shares int `json:"shares"`
+	// Smart is set for a smart playlist, which fills itself from a rule.
+	Smart bool `json:"smart,omitempty"`
 }
 
-const playlistSelect = `SELECT p.id, p.user_id, p.name, p.created_at, p.updated_at,
+const playlistSelect = `SELECT p.id, p.user_id, p.name, p.created_at, p.updated_at, p.rule != '',
 	(SELECT COUNT(*) FROM playlist_items pi WHERE pi.playlist_id = p.id),
 	(SELECT COALESCE(SUM((SELECT MAX(f.duration) FROM media_files f WHERE f.item_id = pi.item_id)), 0)
 		FROM playlist_items pi WHERE pi.playlist_id = p.id),
@@ -69,7 +71,7 @@ FROM playlists p`
 
 func scanPlaylist(r interface{ Scan(...any) error }) (*Playlist, error) {
 	var p Playlist
-	err := r.Scan(&p.ID, &p.UserID, &p.Name, &p.CreatedAt, &p.UpdatedAt, &p.ItemCount, &p.Duration, &p.Poster, &p.Shares, &p.Owner)
+	err := r.Scan(&p.ID, &p.UserID, &p.Name, &p.CreatedAt, &p.UpdatedAt, &p.Smart, &p.ItemCount, &p.Duration, &p.Poster, &p.Shares, &p.Owner)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

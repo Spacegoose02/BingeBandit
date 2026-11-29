@@ -263,6 +263,33 @@ export interface Playlist {
   owner?: string
   /** How many people you shared it with. */
   shares?: number
+  /** A smart playlist fills itself from words (SmartRule). */
+  smart?: boolean
+}
+
+/** What a smart playlist looks for. */
+export interface SmartRule {
+  terms: string[]
+  exclude: string[]
+  libraryIds: number[]
+  episodes: boolean
+  movies: boolean
+}
+
+/** A smart playlist's rule and the titles added (pinned) or taken out by hand. */
+export interface SmartPlaylist {
+  rule: SmartRule
+  pinned: number[]
+  excluded: number[]
+}
+
+/** A title the smart playlist builder found: word and field say how; none means added by hand. */
+export interface SmartPreviewRow {
+  item: Item
+  word?: string
+  field?: 'title' | 'plot' | 'keyword' | 'show'
+  pinned?: boolean
+  excluded?: boolean
 }
 
 export interface Play {

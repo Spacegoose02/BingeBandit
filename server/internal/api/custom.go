@@ -211,7 +211,11 @@ func (s *Server) contentSources(w http.ResponseWriter, r *http.Request) {
 	}
 	if lists, err := s.Store.Playlists(currentUser(r).ID); err == nil {
 		for _, p := range lists {
-			out = append(out, sourceOption{Type: "playlist", ID: p.ID, Name: p.Name, Detail: "your playlist"})
+			detail := "your playlist"
+			if p.Smart {
+				detail = "your smart playlist"
+			}
+			out = append(out, sourceOption{Type: "playlist", ID: p.ID, Name: p.Name, Detail: detail})
 		}
 	}
 	if q := strings.TrimSpace(r.URL.Query().Get("q")); q != "" {

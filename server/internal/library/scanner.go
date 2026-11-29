@@ -137,6 +137,12 @@ func (s *Scanner) start(libraryID int64, wait bool, fn job) error {
 
 	run := func() error {
 		err := fn(context.Background(), lib, st)
+		// New episodes may belong in smart playlists (a Christmas channel's).
+		if n, serr := s.st.SyncSmartPlaylists(lib.ID); serr != nil {
+			log.Printf("scan %q: smart playlists: %v", lib.Name, serr)
+		} else if n > 0 {
+			log.Printf("scan %q: refreshed %d smart playlists", lib.Name, n)
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		st.Running, st.Phase, st.Finished = false, "done", time.Now().Unix()
