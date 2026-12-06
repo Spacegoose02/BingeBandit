@@ -31,9 +31,9 @@ var (
 	reBrackets = regexp.MustCompile(`[\[{][^\]}]*[\]}]`)
 	reJunk     = regexp.MustCompile(`(?i)[\s._\-(\[](2160p|1080p|720p|576p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|web-?dl|webrip|web|hdtv|dvdrip|remux|x264|x265|h\.?264|h\.?265|hevc|avc|hdr10?|dv|atmos|truehd|dts|ddp?5\.1|aac|proper|repack|extended|unrated|imax|criterion)([\s._\-)\]]|$).*$`)
 	reDigits   = regexp.MustCompile(`\d+`)
-	reEpisode  = regexp.MustCompile(`(?i)s(\d{1,3})[ ._-]?e(\d{1,4})`)
+	reEpisode  = regexp.MustCompile(`(?i)s((?:19|20)\d{2}|\d{1,3})[ ._-]?e(\d{1,4})`)
 	reEpisodeX = regexp.MustCompile(`(?i)(?:^|[\s._\-])(\d{1,2})x(\d{2,3})(?:[\s._\-]|$)`)
-	reSeason   = regexp.MustCompile(`(?i)^(?:season|series|staffel|saison|s)[ ._-]*(\d{1,3})$`)
+	reSeason   = regexp.MustCompile(`(?i)^(?:season|series|staffel|saison|s)[ ._-]*((?:19|20)\d{2}|\d{1,3})$`)
 	reLeadNum  = regexp.MustCompile(`^(\d{1,3})(?:[\s._\-]|$)`)
 	reEpWord   = regexp.MustCompile(`(?i)(?:^|[\s._\-])(special|episode|ep|part|pt)[\s._\-]*(\d{1,3})(?:[\s._\-]|$)`)
 	reBareNum  = regexp.MustCompile(`(?:^|[\s._\-])(\d{3,4})(?:[\s._\-]|$)`)
@@ -118,7 +118,9 @@ var reAirDate = regexp.MustCompile(`(?:^|[\s._\-])((?:19|20)\d{2})[-.](\d{2})[-.
 // parseEpisode finds S01E02 / 1x02 markers. prefix is the text before the
 // marker (often the show name), rest is what follows (often the episode title).
 // Date-named episodes (daily shows, DVR recordings) use the year as the season
-// and MMDDhhmm as the episode number, so they sort by air date.
+// and MMDDhhmm as the episode number, so they sort by air date. Shows that are
+// numbered by year (S1929E01) keep their plain episode numbers; dateNamed
+// tells the two apart.
 func parseEpisode(name string) (season, episode int, prefix, rest string, ok bool) {
 	for _, re := range []*regexp.Regexp{reEpisode, reEpisodeX} {
 		if loc := re.FindStringSubmatchIndex(name); loc != nil {
@@ -142,7 +144,13 @@ func parseEpisode(name string) (season, episode int, prefix, rest string, ok boo
 	return 0, 0, "", "", false
 }
 
-// parseSeasonDir reads "Season 2", "S02" or "Specials".
+// dateNamed reports whether an episode number came from an air date
+// (MMDDhhmm, always at least 1000000) rather than a year-numbered season.
+func dateNamed(season, episode int) bool { return season >= 1900 && episode >= 1000000 }
+
+// parseSeasonDir reads "Season 2", "S02", "Specials" or a year, "Season 1929",
+// for shows TMDB and TheTVDB number by year (classic cartoons, long-running
+// anthologies).
 func parseSeasonDir(name string) (int, bool) {
 	if strings.EqualFold(name, "specials") {
 		return 0, true
@@ -286,7 +294,7 @@ func symbols(s string) int {
 // reMoreEpisodes matches one more episode right after the S01E01 marker of a
 // multi-episode file, in the ways Sonarr and scene releases write it:
 // S01E01E02, S01E01-E02, S01E01-02 and S01E01.S01E02.
-var reMoreEpisodes = regexp.MustCompile(`(?i)^(?:[\s._-]?e(\d{1,4})|-(\d{1,4})|[._-]?s(\d{1,3})e(\d{1,4}))`)
+var reMoreEpisodes = regexp.MustCompile(`(?i)^(?:[\s._-]?e(\d{1,4})|-(\d{1,4})|[._-]?s((?:19|20)\d{2}|\d{1,3})e(\d{1,4}))`)
 
 // maxEpisodesPerFile keeps a stray number (S01E01-1080p is caught by the
 // separator check, S01E01-500 is not) from making hundreds of episodes.

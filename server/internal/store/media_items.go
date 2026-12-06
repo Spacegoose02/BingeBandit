@@ -210,11 +210,11 @@ func (s *Store) ContinueListening(uid int64, limit int) ([]*Item, error) {
 
 // SearchKinds is Search over the given item kinds.
 func (s *Store) SearchKinds(uid int64, q string, kinds []string, limit int) ([]*Item, error) {
-	like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
 	list, _ := json.Marshal(kinds)
+	args := append(searchArgs(q), uidArg(uid), sql.Named("kinds", string(list)), sql.Named("limit", limit))
 	return s.queryItems(itemSelect+` WHERE i.kind IN (SELECT value FROM json_each(@kinds)) AND `+visible+`
 		AND (i.title LIKE @q ESCAPE '\' OR i.original_title LIKE @q ESCAPE '\' OR (i.kind IN ('album','audiobook') AND i.studio LIKE @q ESCAPE '\'))
-		ORDER BY i.sort_title COLLATE NOCASE LIMIT @limit`, uidArg(uid), sql.Named("q", like), sql.Named("kinds", string(list)), sql.Named("limit", limit))
+		ORDER BY `+searchOrder+` LIMIT @limit`, args...)
 }
 
 // SetPhotoAlbumYear raises a photo album's year to a newer photo's.

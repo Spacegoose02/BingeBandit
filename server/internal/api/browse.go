@@ -641,6 +641,13 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		items = append(items, more...)
+		// Each search is already ranked; keep the best matches first overall.
+		slices.SortStableFunc(items, func(a, b *store.Item) int {
+			if d := store.SearchRank(a, q) - store.SearchRank(b, q); d != 0 {
+				return d
+			}
+			return len(a.Title) - len(b.Title)
+		})
 	}
 	writeJSON(w, http.StatusOK, items)
 }

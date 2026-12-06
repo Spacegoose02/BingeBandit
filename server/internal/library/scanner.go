@@ -513,7 +513,7 @@ func (s *Scanner) episodeItems(lib *store.Library, f found, run *scanRun) (id in
 		return 0, nil, fmt.Errorf("cannot find season/episode in %s", f.path)
 	}
 	last := episode
-	if season < 1900 && ytID == "" { // not date-named
+	if !dateNamed(season, episode) && ytID == "" {
 		last, rest = lastEpisode(season, episode, rest)
 	}
 
@@ -555,7 +555,7 @@ func (s *Scanner) episodeItems(lib *store.Library, f found, run *scanRun) (id in
 	epTitle := episodeTitle(rest)
 	if epTitle == "" {
 		epTitle = fmt.Sprintf("Episode %d", episode)
-		if season >= 1900 { // date-based: season is the year, episode MMDDhhmm
+		if dateNamed(season, episode) { // season is the year, episode MMDDhhmm
 			t := time.Date(season, time.Month(episode/1000000), episode/10000%100, episode/100%100, episode%100, 0, 0, time.Local)
 			epTitle = t.Format("Jan 2, 2006")
 			if episode%10000 != 0 {

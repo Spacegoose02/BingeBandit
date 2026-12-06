@@ -62,6 +62,9 @@ func TestParseEpisode(t *testing.T) {
 		{"The Daily Show - 2026-10-23", 2026, 10230000, true, ""},
 		{"Bandit News - 2026-10-23 19.30", 2026, 10231930, true, ""},
 		{"Random file", 0, 0, false, ""},
+		{"Looney Tunes - S1929E01 - Sinkin' in the Bathtub", 1929, 1, true, "Sinkin' in the Bathtub"},
+		{"Looney.Tunes.S1940E03E04.720p", 1940, 3, true, ""},
+		{"Show S2001E05 Title", 2001, 5, true, "Title"},
 	}
 	for _, c := range cases {
 		s, e, _, rest, ok := parseEpisode(c.in)
@@ -78,7 +81,7 @@ func TestParseEpisode(t *testing.T) {
 }
 
 func TestParseSeasonDir(t *testing.T) {
-	for in, want := range map[string]int{"Season 1": 1, "season 12": 12, "S03": 3, "Specials": 0, "Series 2": 2} {
+	for in, want := range map[string]int{"Season 1": 1, "season 12": 12, "S03": 3, "Specials": 0, "Series 2": 2, "Season 1929": 1929, "S1950": 1950} {
 		if got, ok := parseSeasonDir(in); !ok || got != want {
 			t.Errorf("parseSeasonDir(%q) = %d, %v; want %d", in, got, ok, want)
 		}
