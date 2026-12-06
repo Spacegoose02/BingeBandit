@@ -711,7 +711,14 @@ func (r *Relay) pull(s store.ChannelStream) error {
 		}
 		if err != nil {
 			if ctx.Err() != nil && r.ctx.Err() == nil {
-				return context.Cause(ctx)
+				cause := context.Cause(ctx)
+				// Say what ffmpeg said, or a stall reads as a mystery.
+				if p, ok := body.(*procReader); ok && !errors.As(cause, new(slowError)) {
+					if msg := p.lastLine(); msg != "" {
+						cause = fmt.Errorf("%w (ffmpeg: %s)", cause, msg)
+					}
+				}
+				return cause
 			}
 			if err == io.EOF {
 				return errors.New("upstream closed the stream")
@@ -728,19 +735,19 @@ func (m *Manager) openStream(ctx context.Context, url, userAgent string) (io.Rea
 	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
 		return nil, fmt.Errorf("only http(s) streams are supported")
 	}
-	// Which of the HLS streams to pass on: all pictures and sounds, or one
-	// variant of a master playlist with its sound (YouTube keeps the sound
-	// in a separate rendition that the variant only points to).
+	// Which of the HLS streams to pass on: all pictures and sounds, or the
+	// picture of the first input and the sound of the second (YouTube keeps
+	// a live stream's sound in a separate playlist).
 	maps := []string{"-map", "0:v?", "-map", "0:a?"}
+	var audio string
 	if isYouTube(url) {
 		yt, err := resolveYouTube(ctx, url)
 		if err != nil {
 			return nil, err
 		}
-		url = yt.URL
-		if yt.Program >= 0 {
-			p := strconv.Itoa(yt.Program)
-			maps = []string{"-map", "0:p:" + p + ":v?", "-map", "0:p:" + p + ":a?"}
+		url, audio = yt.URL, yt.Audio
+		if audio != "" {
+			maps = []string{"-map", "0:v", "-map", "1:a"}
 		}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -764,7 +771,7 @@ func (m *Manager) openStream(ctx context.Context, url, userAgent string) (io.Rea
 	if strings.Contains(ct, "mpegurl") || strings.HasSuffix(strings.ToLower(final.Path), ".m3u8") {
 		target := hlsTargetDuration(ctx, resp, userAgent)
 		resp.Body.Close()
-		rc, err := m.remuxHLS(ctx, final.String(), userAgent, maps)
+		rc, err := m.remuxHLS(ctx, final.String(), audio, userAgent, maps)
 		if err != nil {
 			return nil, err
 		}
@@ -775,16 +782,23 @@ func (m *Manager) openStream(ctx context.Context, url, userAgent string) (io.Rea
 }
 
 // remuxHLS runs ffmpeg to follow a live HLS playlist and emit MPEG-TS.
-func (m *Manager) remuxHLS(ctx context.Context, url, userAgent string, maps []string) (*procReader, error) {
-	args := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin"}, ffmpegProxyArgs()...)
-	args = append(args, "-user_agent", userAgent, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
-		"-i", url)
+// With audio set, the sound comes from that second playlist.
+func (m *Manager) remuxHLS(ctx context.Context, url, audio, userAgent string, maps []string) (*procReader, error) {
+	// Warnings are kept: a segment YouTube or a provider refuses is only a
+	// warning, and it's what explains a stream that never starts.
+	args := append([]string{"-hide_banner", "-loglevel", "warning", "-nostdin"}, ffmpegProxyArgs()...)
+	for _, in := range []string{url, audio} {
+		if in != "" {
+			args = append(args, "-thread_queue_size", "512", "-user_agent", userAgent, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+				"-i", in)
+		}
+	}
 	args = append(args, maps...)
 	args = append(args, "-c", "copy", "-f", "mpegts", "pipe:1")
 	cmd := exec.CommandContext(ctx, m.ffmpeg, args...)
 	media.HideWindow(cmd)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	stderr := &syncBuffer{}
+	cmd.Stderr = stderr
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -792,14 +806,14 @@ func (m *Manager) remuxHLS(ctx context.Context, url, userAgent string, maps []st
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start ffmpeg for HLS upstream: %w", err)
 	}
-	return &procReader{ReadCloser: out, cmd: cmd, stderr: &stderr}, nil
+	return &procReader{ReadCloser: out, cmd: cmd, stderr: stderr}, nil
 }
 
 // procReader is ffmpeg's stdout; closing it stops the process.
 type procReader struct {
 	io.ReadCloser
 	cmd    *exec.Cmd
-	stderr *bytes.Buffer
+	stderr *syncBuffer
 	target time.Duration // an HLS upstream's segment length, when known
 }
 
@@ -852,10 +866,38 @@ func hlsTargetDuration(ctx context.Context, resp *http.Response, userAgent strin
 	return defaultHLSTarget
 }
 
+// syncBuffer is ffmpeg's stderr, which the watchdog may read while ffmpeg
+// is still writing it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.buf.Len() > 64<<10 {
+		b.buf.Reset() // only the latest messages matter
+	}
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// lastLine is ffmpeg's latest message, or "".
+func (p *procReader) lastLine() string {
+	lines := strings.Split(strings.TrimSpace(p.stderr.String()), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
+}
+
 func (p *procReader) Read(b []byte) (int, error) {
 	n, err := p.ReadCloser.Read(b)
 	if err == io.EOF {
-		if msg := strings.TrimSpace(p.stderr.String()); msg != "" {
+		if msg := p.lastLine(); msg != "" {
 			return n, fmt.Errorf("HLS upstream ended: %s", msg)
 		}
 	}
