@@ -43,9 +43,9 @@ func isYouTube(raw string) bool {
 // ask it, which still hands live streams out as HLS. The address expires
 // after some hours, so it's looked up each time the stream is opened.
 func resolveYouTube(ctx context.Context, link string) (ytStream, error) {
-	hls, ytErr := ytdlpHLS(ctx, link)
+	yt, ytErr := ytdlpHLS(ctx, link)
 	if ytErr == nil {
-		return pickVariant(ctx, hls), nil
+		return yt, nil
 	}
 	hls, pageErr := pageHLS(ctx, link)
 	if pageErr == nil {
@@ -54,32 +54,29 @@ func resolveYouTube(ctx context.Context, link string) (ytStream, error) {
 	return ytStream{}, fmt.Errorf("%v; reading the page: %v", ytErr, pageErr)
 }
 
-// ytStream is what the relay opens for a YouTube live stream. With Program
-// set, URL is a master playlist and Program the variant to pass on, as
-// ffmpeg numbers them (from 0, in the playlist's order): YouTube keeps a
-// live stream's sound in a separate rendition the variant only points to,
-// so opening the variant's own playlist plays it silent.
+// ytStream is what the relay opens for a YouTube live stream: a media
+// playlist, and with Audio set, the playlist of its sound. YouTube keeps a
+// live stream's sound in a separate rendition, so the picture's playlist
+// alone plays silent. The two are opened side by side rather than as the
+// master playlist: ffmpeg reads every variant of a master before it sends
+// anything, which for YouTube's eight takes longer than the stall timeout.
 type ytStream struct {
-	URL     string
-	Program int // -1: play URL as it is
+	URL   string
+	Audio string
 }
 
 // pickVariant chooses what to open from an HLS address: a media playlist
-// as it is, a master's best variant directly when its sound is muxed in,
-// or the master with that variant's program when the sound is separate.
+// as it is, or a master's best variant with its sound.
 func pickVariant(ctx context.Context, hls string) ytStream {
 	playlist, err := youtubeGet(ctx, hls)
 	if err != nil {
-		return ytStream{URL: hls, Program: -1}
+		return ytStream{URL: hls}
 	}
-	v, idx, separate := bestVariantOf(hls, playlist)
-	switch {
-	case v == "":
-		return ytStream{URL: hls, Program: -1}
-	case separate:
-		return ytStream{URL: hls, Program: idx}
+	v, audio := bestVariantOf(hls, playlist)
+	if v == "" {
+		return ytStream{URL: hls}
 	}
-	return ytStream{URL: v, Program: -1}
+	return ytStream{URL: v, Audio: audio}
 }
 
 // ytdlpInfo is the part of yt-dlp's JSON that holds the streams.
@@ -97,26 +94,33 @@ type ytdlpFormat struct {
 	ACodec      string  `json:"acodec"`
 	Height      int     `json:"height"`
 	TBR         float64 `json:"tbr"`
+	ABR         float64 `json:"abr"`
 }
 
-func ytdlpHLS(ctx context.Context, link string) (string, error) {
+// ytdlpHLS asks yt-dlp for a live stream's HLS: one with sound and picture
+// together, or else the best picture and the best sound, as YouTube now
+// serves live streams, or else the master playlist to choose from.
+func ytdlpHLS(ctx context.Context, link string) (ytStream, error) {
 	info, stderr, err := ytdlpJSON(ctx, link)
 	if err != nil {
-		return "", err
+		return ytStream{}, err
 	}
 	if hls := pickHLS(info.Formats); hls != "" {
-		return hls, nil
+		return ytStream{URL: hls}, nil
+	}
+	if v, a := pickSplitHLS(info.Formats); v != "" && a != "" {
+		return ytStream{URL: v, Audio: a}, nil
 	}
 	for _, f := range info.Formats {
 		if f.ManifestURL != "" && isHLSManifest(f.ManifestURL) {
-			return f.ManifestURL, nil // pickVariant chooses the variant
+			return pickVariant(ctx, f.ManifestURL), nil
 		}
 	}
 	msg := "found no stream with sound and picture; the channel may not be live"
 	if w := ytdlpMessage(stderr, nil); w != "" {
 		msg += " (" + w + ")"
 	}
-	return "", errors.New("yt-dlp " + msg)
+	return ytStream{}, errors.New("yt-dlp " + msg)
 }
 
 // ytdlpJSON runs yt-dlp on a link and reads its JSON. The stderr it returns
@@ -164,6 +168,34 @@ func pickHLS(formats []ytdlpFormat) string {
 		return ""
 	}
 	return best.URL
+}
+
+// pickSplitHLS takes the tallest picture-only HLS format up to 1080p and
+// the best sound-only one, which is how YouTube serves live streams now.
+func pickSplitHLS(formats []ytdlpFormat) (video, audio string) {
+	var v, a *ytdlpFormat
+	for i := range formats {
+		f := &formats[i]
+		if !strings.HasPrefix(f.Protocol, "m3u8") || f.URL == "" {
+			continue
+		}
+		switch {
+		case f.VCodec != "none" && f.ACodec == "none" && f.Height > 0 && f.Height <= maxVariantHeight:
+			if v == nil || f.Height > v.Height || (f.Height == v.Height && f.TBR > v.TBR) {
+				v = f
+			}
+		case f.VCodec == "none" && f.ACodec != "none":
+			// YouTube lists its sound from low to high and often without
+			// a bitrate, so a tie goes to the later one.
+			if a == nil || max(f.ABR, f.TBR) >= max(a.ABR, a.TBR) {
+				a = f
+			}
+		}
+	}
+	if v == nil || a == nil {
+		return "", ""
+	}
+	return v.URL, a.URL
 }
 
 func isHLSManifest(u string) bool {
@@ -372,25 +404,39 @@ func youtubeGet(ctx context.Context, link string) (string, error) {
 const maxVariantHeight = 1080
 
 // bestVariantOf picks the tallest variant up to 1080p (then the highest
-// bandwidth) from a master playlist: its address, its place among the
-// variants, and whether its sound is a separate rendition (AUDIO=). The
-// address is "" when the playlist isn't a master.
-func bestVariantOf(master, playlist string) (variant string, index int, separateAudio bool) {
+// bandwidth) from a master playlist, and the playlist of its sound when the
+// sound is a separate rendition (AUDIO=). The variant is "" when the
+// playlist isn't a master.
+func bestVariantOf(master, playlist string) (variant, audio string) {
 	base, err := url.Parse(master)
 	if err != nil {
-		return "", -1, false
+		return "", ""
 	}
-	index = -1
 	bestH, bestBW := -1, -1
+	var group string
+	audioOf := map[string]string{} // group: its default rendition, else its last
 	sc := bufio.NewScanner(strings.NewReader(playlist))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	var h, bw int
-	var audio bool
+	var g string
 	inf := false
-	n := 0
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		switch {
+		case strings.HasPrefix(line, "#EXT-X-MEDIA:"):
+			attrs := line[len("#EXT-X-MEDIA:"):]
+			if hlsAttr(attrs, "TYPE") != "AUDIO" {
+				continue
+			}
+			id, uri := hlsAttr(attrs, "GROUP-ID"), hlsAttr(attrs, "URI")
+			if uri == "" {
+				continue
+			}
+			if _, ok := audioOf[id]; !ok || hlsAttr(attrs, "DEFAULT") == "YES" {
+				if u, err := base.Parse(uri); err == nil {
+					audioOf[id] = u.String()
+				}
+			}
 		case strings.HasPrefix(line, "#EXT-X-STREAM-INF:"):
 			inf, h, bw = true, 0, 0
 			attrs := line[len("#EXT-X-STREAM-INF:"):]
@@ -400,20 +446,33 @@ func bestVariantOf(master, playlist string) (variant string, index int, separate
 			if m := reBandwidth.FindStringSubmatch(attrs); m != nil {
 				bw, _ = strconv.Atoi(m[1])
 			}
-			audio = strings.Contains(attrs, "AUDIO=")
+			g = hlsAttr(attrs, "AUDIO")
 		case inf && line != "" && !strings.HasPrefix(line, "#"):
 			inf = false
-			i := n
-			n++
 			if h > maxVariantHeight {
 				continue
 			}
 			if h > bestH || (h == bestH && bw > bestBW) {
 				if u, err := base.Parse(line); err == nil {
-					variant, index, separateAudio, bestH, bestBW = u.String(), i, audio, h, bw
+					variant, group, bestH, bestBW = u.String(), g, h, bw
 				}
 			}
 		}
 	}
-	return variant, index, separateAudio
+	if group != "" {
+		audio = audioOf[group]
+	}
+	return variant, audio
+}
+
+var reHLSAttr = regexp.MustCompile(`([A-Z0-9-]+)=("[^"]*"|[^,]*)`)
+
+// hlsAttr reads one attribute of an HLS tag, without its quotes.
+func hlsAttr(attrs, name string) string {
+	for _, m := range reHLSAttr.FindAllStringSubmatch(attrs, -1) {
+		if m[1] == name {
+			return strings.Trim(m[2], `"`)
+		}
+	}
+	return ""
 }

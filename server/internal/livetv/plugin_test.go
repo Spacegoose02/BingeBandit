@@ -103,7 +103,7 @@ func TestResolveYouTubeFromPage(t *testing.T) {
 	defer func() { YTDLP, youtubeClient = oldBin, oldClient }()
 
 	got, err := resolveYouTube(t.Context(), srv.URL+"/channel/UCa/live")
-	if err != nil || got.URL != srv.URL+"/v/1080.m3u8" || got.Program != -1 {
+	if err != nil || got.URL != srv.URL+"/v/1080.m3u8" || got.Audio != "" {
 		t.Fatalf("resolved %+v %v", got, err)
 	}
 	if _, err := resolveYouTube(t.Context(), srv.URL+"/channel/UCb/live"); err == nil || !strings.Contains(err.Error(), "yt-dlp isn't installed") {
@@ -153,7 +153,7 @@ func TestResolveYouTubeFromPlayerAPI(t *testing.T) {
 	defer func() { YTDLP, youtubeClient = oldBin, oldClient }()
 
 	got, err := resolveYouTube(t.Context(), srv.URL+"/channel/UCa/live")
-	if err != nil || got.URL != srv.URL+"/v/720.m3u8" || got.Program != -1 {
+	if err != nil || got.URL != srv.URL+"/v/720.m3u8" || got.Audio != "" {
 		t.Fatalf("resolved %+v %v", got, err)
 	}
 }
@@ -170,6 +170,27 @@ func TestPickYouTubeHLS(t *testing.T) {
 	}
 	if got := pickHLS(formats[:1]); got != "" {
 		t.Fatalf("picked %q from DASH only", got)
+	}
+}
+
+// YouTube serves live streams as picture-only and sound-only HLS formats
+// now (no format with both), so the best of each is opened together.
+func TestPickYouTubeSplitHLS(t *testing.T) {
+	formats := []ytdlpFormat{
+		{URL: "a233", Protocol: "m3u8_native", VCodec: "none", ACodec: "mp4a"},
+		{URL: "a234", Protocol: "m3u8_native", VCodec: "none", ACodec: "mp4a"},
+		{URL: "v720", Protocol: "m3u8_native", VCodec: "avc1", ACodec: "none", Height: 720, TBR: 2448},
+		{URL: "v1080", Protocol: "m3u8_native", VCodec: "avc1", ACodec: "none", Height: 1080, TBR: 4561},
+		{URL: "v2160", Protocol: "m3u8_native", VCodec: "vp9", ACodec: "none", Height: 2160},
+	}
+	if pickHLS(formats) != "" {
+		t.Fatal("found a format with both")
+	}
+	if v, a := pickSplitHLS(formats); v != "v1080" || a != "a234" {
+		t.Fatalf("picked %q %q", v, a)
+	}
+	if v, a := pickSplitHLS(formats[2:]); v != "" || a != "" {
+		t.Fatalf("picture without sound: %q %q", v, a)
 	}
 }
 
@@ -210,16 +231,17 @@ echo '{"id":"OQpgz8u7YCA","formats":[{"url":"dash","protocol":"http_dash_segment
 	old := YTDLP
 	YTDLP = bin
 	defer func() { YTDLP = old }()
-	if got, err := ytdlpHLS(t.Context(), "https://www.youtube.com/channel/UCa/live"); err != nil || got != "hls720" {
+	if got, err := ytdlpHLS(t.Context(), "https://www.youtube.com/channel/UCa/live"); err != nil || got.URL != "hls720" || got.Audio != "" {
 		t.Fatalf("got %q %v", got, err)
 	}
 }
 
 // YouTube's live masters keep the sound in an audio rendition: the variant's
-// own playlist has no sound, so the master is opened with that variant's
-// program instead.
+// own playlist has no sound, so it's opened with its group's sound playlist.
 func TestYouTubeSeparateAudio(t *testing.T) {
 	master := "#EXTM3U\n" +
+		`#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="233",NAME="Low",DEFAULT=YES,URI="/a/233.m3u8"` + "\n" +
+		`#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="234",NAME="Alt",DEFAULT=NO,URI="/a/234-alt.m3u8"` + "\n" +
 		`#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="234",NAME="Default",DEFAULT=YES,URI="/a/234.m3u8"` + "\n" +
 		`#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480,AUDIO="234"` + "\n/v/480.m3u8\n" +
 		`#EXT-X-STREAM-INF:BANDWIDTH=20000000,RESOLUTION=3840x2160,AUDIO="234"` + "\n/v/2160.m3u8\n" +
@@ -232,12 +254,12 @@ func TestYouTubeSeparateAudio(t *testing.T) {
 	youtubeClient = srv.Client()
 	defer func() { youtubeClient = old }()
 	got := pickVariant(t.Context(), srv.URL+"/master.m3u8")
-	if got.URL != srv.URL+"/master.m3u8" || got.Program != 2 {
+	if got.URL != srv.URL+"/v/1080.m3u8" || got.Audio != srv.URL+"/a/234.m3u8" {
 		t.Fatalf("picked %+v", got)
 	}
 	// A media playlist is played as it is.
 	master = "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\n/s/1.ts\n"
-	if got := pickVariant(t.Context(), srv.URL+"/media.m3u8"); got.URL != srv.URL+"/media.m3u8" || got.Program != -1 {
+	if got := pickVariant(t.Context(), srv.URL+"/media.m3u8"); got.URL != srv.URL+"/media.m3u8" || got.Audio != "" {
 		t.Fatalf("media playlist: %+v", got)
 	}
 }
