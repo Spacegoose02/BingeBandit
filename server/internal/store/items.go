@@ -444,10 +444,42 @@ func (s *Store) FirstUnwatchedEpisode(uid, showID int64) (*Item, error) {
 }
 
 func (s *Store) Search(uid int64, q string, limit int) ([]*Item, error) {
-	like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
+	args := searchArgs(q)
 	return s.queryItems(itemSelect+` WHERE i.kind IN ('movie','show') AND `+visible+`
 		AND (i.title LIKE @q ESCAPE '\' OR i.original_title LIKE @q ESCAPE '\')
-		ORDER BY i.sort_title COLLATE NOCASE LIMIT @limit`, uidArg(uid), sql.Named("q", like), sql.Named("limit", limit))
+		ORDER BY `+searchOrder+` LIMIT @limit`, append(args, uidArg(uid), sql.Named("limit", limit))...)
+}
+
+// searchOrder ranks search hits by how closely the title matches: the exact
+// title first, then titles that start with the query (ignoring a leading
+// "The"/"A"/"An"), then ones with it at the start of a later word, then the
+// rest (matches inside a word or only on the original title). Shorter titles
+// come first within a rank, so "Looney Tunes" leads "Looney Tunes Cartoons".
+const searchOrder = `CASE
+		WHEN i.title LIKE @exact ESCAPE '\' OR i.sort_title LIKE @exact ESCAPE '\' THEN 0
+		WHEN i.title LIKE @prefix ESCAPE '\' OR i.sort_title LIKE @prefix ESCAPE '\' THEN 1
+		WHEN i.title LIKE @word ESCAPE '\' THEN 2
+		ELSE 3 END, LENGTH(i.title), i.sort_title COLLATE NOCASE, i.year`
+
+func searchArgs(q string) []any {
+	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+	return []any{sql.Named("q", "%"+esc+"%"), sql.Named("exact", esc), sql.Named("prefix", esc+"%"), sql.Named("word", "% "+esc+"%")}
+}
+
+// SearchRank is searchOrder's first key for an item already fetched, so
+// results from separate searches can be merged in the same order.
+func SearchRank(it *Item, q string) int {
+	q = strings.ToLower(strings.TrimSpace(q))
+	title, sortTitle := strings.ToLower(it.Title), strings.ToLower(it.SortTitle)
+	switch {
+	case title == q || sortTitle == q:
+		return 0
+	case strings.HasPrefix(title, q) || strings.HasPrefix(sortTitle, q):
+		return 1
+	case strings.Contains(title, " "+q):
+		return 2
+	}
+	return 3
 }
 
 // LeafIDs expands a show or season to its episodes; movies and episodes map to themselves.
