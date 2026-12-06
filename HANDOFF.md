@@ -70,6 +70,14 @@ Add a dated `##` section at the top of the log (right under `# Log`, not above *
 
 # Log
 
+## Year-numbered seasons (Looney Tunes) scan (2026-12-06)
+
+TMDB and TheTVDB number some shows by year: Looney Tunes is Season 1929, 1930 and so on. The scanner only read 1 to 3 digit seasons, so `S1929E01` files and `Season 1929` folders failed with "cannot find season/episode" and the show only had whatever was filed under Season 01-13 (which TMDB doesn't have for it).
+
+- `reEpisode`, `reMoreEpisodes` and `reSeason` (`library/names.go`) take a 19xx/20xx season too.
+- Date-named episodes also use the year as the season, so the scanner now tells them apart with `dateNamed` (episode number is MMDDhhmm, at least 1000000) instead of `season >= 1900`.
+- **Tested:** `TestYearNumberedSeasons` (S1929E01, a multi-episode file and a bare "04 - Title" in Season 1931), new `TestParseEpisode`/`TestParseSeasonDir` cases (they fail on main), `go test ./...`. Not tried on the real server. Cinemask filed new Looney Tunes downloads in Season 01-13; that's on Cinemask's side.
+
 ## Search puts the closest title first (2026-12-06)
 
 `/api/search` sorted hits A to Z, so a search for "Looney Tunes" led with "Baby Looney Tunes" and the show itself was fifth, and with 60 results the best match could be cut off entirely. `store.Search` and `store.SearchKinds` now order by `searchOrder`: exact title (or sort title, so a leading "The" doesn't count), then titles starting with the query, then the query at the start of a later word, then everything else, shorter titles first within each. The API's merge with music and audiobook hits re-sorts with `store.SearchRank` so they slot in by the same rule. All three clients get the new order with no app change.
