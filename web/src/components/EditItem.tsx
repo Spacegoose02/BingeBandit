@@ -393,7 +393,7 @@ function ArtworkTab({ item, onChanged }: { item: Item; onChanged: () => void }) 
         </div>
       </div>
 
-      {kind === 'poster' && <TPDbSearch endpoint={`/api/admin/items/${item.id}/tpdb`} title={item.title} busy={busy} onPick={(url) => apply(() => api.put<{ url: string }>(`/api/admin/items/${item.id}/artwork`, { type: kind, url }))} />}
+      {kind === 'poster' && <TPDbSearch endpoint={`/api/admin/items/${item.id}/tpdb`} title={item.showTitle || item.title} hint={item.showTitle ? `${item.showTitle} ${item.title}` : undefined} busy={busy} onPick={(url) => apply(() => api.put<{ url: string }>(`/api/admin/items/${item.id}/artwork`, { type: kind, url }))} />}
 
       <div className="label">From TMDB</div>
       {loading && <div className="muted small">Loading…</div>}

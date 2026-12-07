@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"sort"
@@ -196,17 +197,47 @@ func (s *Server) tpdbSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	year := it.Year
-	if q == "" {
-		q = it.Title
-		if it.ShowID != 0 && it.ShowID != it.ID { // a season or episode: search for its show
-			if show, err := s.Store.Item(0, it.ShowID); err == nil {
-				q, year = show.Title, show.Year
-			}
+	showTitle, showYear := "", 0
+	if it.ShowID != 0 && it.ShowID != it.ID { // a season or episode: search for its show
+		if show, err := s.Store.Item(0, it.ShowID); err == nil {
+			showTitle, showYear = show.Title, show.Year
+			year = showYear
 		}
-	} else {
-		year = 0
 	}
-	titles, err := s.TPDb.Search(r.Context(), kind, q, year)
+	// A season's posters sit in the show's sets on ThePosterDB, not on its page.
+	season := -1
+	if it.Kind == "season" && it.SeasonNumber != nil && showTitle != "" {
+		season = *it.SeasonNumber
+	}
+	var titles []metadata.TPDbTitle
+	var err error
+	switch {
+	case q == "" && season >= 0:
+		q = showTitle
+		titles, err = s.TPDb.SearchSeason(r.Context(), q, year, season)
+	default:
+		if q == "" {
+			q = it.Title
+			if showTitle != "" {
+				q = showTitle
+			}
+		} else {
+			year = 0
+		}
+		titles, err = s.TPDb.Search(r.Context(), kind, q, year)
+		if err == nil && season >= 0 {
+			// A pasted set or show link: put this season's posters first.
+			named := showTitle
+			if showYear > 0 {
+				named = fmt.Sprintf("%s (%d)", showTitle, showYear)
+			}
+			titles = append([]metadata.TPDbTitle(nil), titles...) // don't reorder the cached copy
+			for i := range titles {
+				titles[i].Posters = append([]metadata.TPDbPoster(nil), titles[i].Posters...)
+			}
+			metadata.SeasonFirst(titles, named, season)
+		}
+	}
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
