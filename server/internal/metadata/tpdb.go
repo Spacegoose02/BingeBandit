@@ -45,6 +45,7 @@ type TPDbPoster struct {
 	Title    string `json:"title,omitempty"`
 	Uploader string `json:"uploader,omitempty"`
 	Download string `json:"download"`
+	Set      int64  `json:"set,omitempty"` // the set it belongs to, when the page links one
 }
 
 type TPDb struct {
@@ -77,6 +78,7 @@ var (
 	reTPDbPreview    = regexp.MustCompile(`(?i)type="image/jpeg"\s+srcset="(https://images\.theposterdb\.com/[^"\s]+)"`)
 	reTPDbUser       = regexp.MustCompile(`(?i)/user/([A-Za-z0-9_.-]+)`)
 	reTPDbPosterText = regexp.MustCompile(`(?is)class="[^"]*text-break[^"]*"[^>]*>(.*?)</`)
+	reTPDbSetLink    = regexp.MustCompile(`(?i)theposterdb\.com/set/(\d+)|href="/set/(\d+)"`)
 	reTags           = regexp.MustCompile(`(?s)<[^>]*>`)
 	reSpace          = regexp.MustCompile(`\s+`)
 	reYear           = regexp.MustCompile(`\((\d{4})\)`)
@@ -154,6 +156,9 @@ func (t *TPDb) parsePosters(page string) []TPDbPoster {
 		if m := reTPDbPosterText.FindStringSubmatch(seg); m != nil {
 			p.Title = cleanText(m[1])
 		}
+		if m := reTPDbSetLink.FindStringSubmatch(seg); m != nil {
+			p.Set, _ = strconv.ParseInt(m[1]+m[2], 10, 64)
+		}
 		out = append(out, p)
 	}
 	return out
@@ -203,7 +208,7 @@ func (t *TPDb) Search(ctx context.Context, kind, query string, year int) ([]TPDb
 	}
 	t.mu.Unlock()
 
-	res, err := t.search(ctx, kind, query, year)
+	res, err := t.search(ctx, kind, query, year, 3)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +221,8 @@ func (t *TPDb) Search(ctx context.Context, kind, query string, year int) ([]TPDb
 	return res, nil
 }
 
-func (t *TPDb) search(ctx context.Context, kind, query string, year int) ([]TPDbTitle, error) {
+// search opens up to limit of the titles it finds (each is another page load).
+func (t *TPDb) search(ctx context.Context, kind, query string, year, limit int) ([]TPDbTitle, error) {
 	if m := reTPDbLink.FindStringSubmatch(query); m != nil {
 		id, _ := strconv.ParseInt(m[2], 10, 64)
 		if m[1] == "poster" || m[1] == "api/assets" {
@@ -257,8 +263,8 @@ func (t *TPDb) search(ctx context.Context, kind, query string, year int) ([]TPDb
 		}
 		titles = append(match, rest...)
 	}
-	if len(titles) > 3 {
-		titles = titles[:3] // each is another page load; three is plenty to find the right one
+	if len(titles) > limit {
+		titles = titles[:limit] // each is another page load; three is plenty to find the right one
 	}
 	for i := range titles {
 		page, err := t.get(ctx, titles[i].URL)

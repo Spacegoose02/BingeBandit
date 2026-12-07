@@ -11,10 +11,11 @@ interface TPDbTitle {
 
 /**
  * Posters from ThePosterDB, searched on demand (it has no API, so the server reads its pages).
- * endpoint is the item's or collection's tpdb search; title is what an empty search looks for.
+ * endpoint is the item's or collection's tpdb search; title is what an empty search looks for
+ * (a season's or episode's show), and hint, if given, is what the box says it finds (e.g. "Show Season 4").
  * Not a <form>, so it can sit inside another form (the collection editor).
  */
-export function TPDbSearch({ endpoint, title, busy, onPick }: { endpoint: string; title: string; busy: boolean; onPick: (url: string) => void }) {
+export function TPDbSearch({ endpoint, title, hint, busy, onPick }: { endpoint: string; title: string; hint?: string; busy: boolean; onPick: (url: string) => void }) {
   const [q, setQ] = useState('')
   const [res, setRes] = useState<{ query: string; titles: TPDbTitle[] } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -47,7 +48,7 @@ export function TPDbSearch({ endpoint, title, busy, onPick }: { endpoint: string
               search()
             }
           }}
-          placeholder={`Search for “${title}”, or paste a ThePosterDB link`}
+          placeholder={`Search for “${hint || title}”, or paste a ThePosterDB link`}
         />
         <button type="button" className="btn btn-glass btn-sm" disabled={loading} onClick={search}>
           <Icon name="search" size={16} /> {loading ? 'Searching…' : 'Search'}
