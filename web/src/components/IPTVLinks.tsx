@@ -13,7 +13,7 @@ export function IPTVLinks({ onCreated }: { onCreated?: () => void }) {
   const origin = window.location.origin
   const create = async () => {
     try {
-      setKey((await api.post<{ key: string }>('/api/me/keys', { name: 'IPTV app' })).key)
+      setKey((await api.post<{ key: string }>('/api/me/keys', { name: 'IPTV app', limited: true })).key)
       onCreated?.()
     } catch (err) {
       alert((err as Error).message)
@@ -44,7 +44,7 @@ export function IPTVLinks({ onCreated }: { onCreated?: () => void }) {
       <dd className="muted small" style={{ gridColumn: '1 / -1' }}>
         {key
           ? "Copy these into TiviMate, VLC or another IPTV app now; the key won't be shown again. For Plex, go to Live TV & DVR, add the Plex tuner address as an HDHomeRun device, then give it the Plex guide URL as an XMLTV guide. Delete the key under API keys to cut the app off."
-          : 'Apps like TiviMate, VLC or Plex get the shared, fail-over streams. Create an API key for the app so it never needs your password.'}
+          : "Apps like TiviMate, VLC or Plex get the shared, fail-over streams. Create a key for the app so it never needs your password. It can only read Live TV, so a leaked link can't change anything."}
       </dd>
       {!key && (
         <dd style={{ gridColumn: '1 / -1' }}>

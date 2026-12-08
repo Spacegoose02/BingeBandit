@@ -76,9 +76,10 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 		}
 		u, err := s.Store.UserBySession(token)
 		session := token
+		limited := false
 		if err != nil {
 			// API keys work wherever a session token does (apps, scripts, playlist links).
-			u, err = s.Store.UserByAPIKey(token)
+			u, limited, err = s.Store.UserByScopedAPIKey(token)
 			session = ""
 		}
 		if err != nil && viaQuery {
@@ -91,6 +92,17 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 			writeErr(w, http.StatusUnauthorized, "not signed in")
 			return
 		}
+		if limited {
+			if !limitedKeyAllows(r) {
+				writeErr(w, http.StatusForbidden, "this API key only reads Live TV and feeds; make a full key under Account → API keys for anything else")
+				return
+			}
+			// Never an admin, even on an admin's key: a plugin's page or feed
+			// is told it's a plain user.
+			plain := *u
+			plain.IsAdmin = false
+			u = &plain
+		}
 		if viaCookie && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("X-Requested-With") != "BingeBandit" {
 			writeErr(w, http.StatusForbidden, "missing X-Requested-With header")
 			return
@@ -99,6 +111,32 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, sessionKey, session)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// limitedPrefixes are what a limited API key may read: the Live TV playlist,
+// guide, streams and logos (and the Plex tuner under /api/live/tuner/),
+// artwork, and plugin pages such as the watchlist RSS feed.
+var limitedPrefixes = []string{"/api/live/", "/api/images/", "/api/plugins/"}
+
+// limitedKeyAllows reports whether a limited API key may make request r:
+// reads of limitedPrefixes only, plus the no-op lineup.post Plex sends a tuner.
+func limitedKeyAllows(r *http.Request) bool {
+	p := r.URL.Path
+	if r.Method == http.MethodPost && strings.HasPrefix(p, "/api/live/tuner/") && strings.HasSuffix(p, "/lineup.post") {
+		return true
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return false
+	}
+	if strings.Contains(p, "/../") || strings.HasSuffix(p, "/..") {
+		return false
+	}
+	for _, pre := range limitedPrefixes {
+		if strings.HasPrefix(p, pre) {
+			return true
+		}
+	}
+	return false
 }
 
 func requireAdmin(next http.Handler) http.Handler {
@@ -317,13 +355,14 @@ func (s *Server) apiKeys(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name string `json:"name"`
+		Name    string `json:"name"`
+		Limited bool   `json:"limited"`
 	}
 	if err := readJSON(r, &req); err != nil || store.NormalizeName(req.Name) == "" {
 		writeErr(w, http.StatusBadRequest, "name the key so you know where it's used")
 		return
 	}
-	key, k, err := s.Store.CreateAPIKey(currentUser(r).ID, store.NormalizeName(req.Name))
+	key, k, err := s.Store.CreateScopedAPIKey(currentUser(r).ID, store.NormalizeName(req.Name), req.Limited)
 	if err != nil {
 		writeStoreErr(w, err)
 		return
