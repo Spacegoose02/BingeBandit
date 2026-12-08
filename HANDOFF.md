@@ -2,7 +2,7 @@
 
 Where BingeBandit stands, written so the next person (or AI session) can pick it up cold. Read **Start here** first; everything under **Log** is the history of each piece of work, newest first, with what was and wasn't tested.
 
-_Last updated: 2026-12-07. Latest release v0.60.3, 64 schema migrations._
+_Last updated: 2026-12-08. Latest release v0.60.3, 64 schema migrations._
 
 
 ## Start here
@@ -69,6 +69,16 @@ Most outside services and all hardware were only tested against fakes. These are
 Add a dated `##` section at the top of the log (right under `# Log`, not above **Start here**) for each piece of work: what changed (with file and function names), the migration number if any, and what was and wasn't tested. Update **Open work** and **Never tried for real** when they change, and the date and release line above.
 
 # Log
+
+## See and switch off the collections that add titles to Cinemask (2026-12-08, no migration)
+
+Michael asked how to tell which collections send movies to Cinemask: the only way was opening each collection's editor. Cinemask Upgrades 1.6.0 adds a **Collections** page (Admin → Plugins → Cinemask Upgrades → Collections, `collections.html`) listing every collection in the plugin's `collections.json` with its name, library, last check, missing and handed-over counts and error, with Monitor and Search switches per row and an on/off switch for the whole feature.
+
+- The global switch saves the plugin's `collections` setting through the new plugin API `PUT /settings` (any plugin can change its own settings; `Host.SaveSettings` keeps the ones left out). Turning it on runs every collection at once.
+- Names come from the new plugin API `GET /collections/{id}`; a collection that answers 404 is dropped from `collections.json`.
+- Turning a collection off now works while the feature is off (turning one on still answers 409).
+- The collection editor's Cinemask section links to the page.
+- **Tested:** `TestCollectionsPage` (plugin), the plugin API calls in `TestPluginRoundTrip`, `go test ./plugins/cinemask-upgrades ./internal/api`. The page was checked in a browser against stubbed responses only, not on the real server.
 
 ## Year-numbered seasons (Looney Tunes) scan (2026-12-06)
 
