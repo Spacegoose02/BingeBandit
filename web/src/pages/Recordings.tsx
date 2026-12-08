@@ -6,6 +6,7 @@ import { useApi, useDocumentTitle } from '../hooks'
 import { formatBytes } from '../format'
 import type { Recording, RecordingRule } from '../types'
 import { clock } from './LiveGuide'
+import { PageSkeleton } from '../components/Skeleton'
 
 interface DVR {
   recordings: Recording[]
@@ -31,7 +32,7 @@ export default function RecordingsPage() {
   useDocumentTitle('Recordings')
   const { user } = useAuth()
   const { data, reload } = useApi<DVR>('/api/dvr', 10000)
-  if (!data) return <div className="page-loading" />
+  if (!data) return <PageSkeleton />
   const upcoming = data.recordings.filter((r) => ['pending', 'scheduled', 'recording'].includes(r.status))
   const done = data.recordings.filter((r) => !['pending', 'scheduled', 'recording'].includes(r.status))
 

@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon'
 import { RequestModal, RequestStatus } from '../components/RequestKit'
 import { useApi, useDocumentTitle } from '../hooks'
 import type { Filmography, FilmographyCredit, Person } from '../types'
+import { GridPageSkeleton } from '../components/Skeleton'
 
 type Filter = 'all' | 'movie' | 'show' | 'crew' | 'missing'
 
@@ -24,7 +25,7 @@ export default function PersonPage() {
 
   const libDone = !!lib.data || !!lib.error
   const filmDone = !!film.data || !!film.error
-  if (!libDone || (!lib.data && !filmDone)) return <div className="page-loading" />
+  if (!libDone || (!lib.data && !filmDone)) return <GridPageSkeleton />
 
   const f = film.data
   const titles = lib.data?.titles ?? []

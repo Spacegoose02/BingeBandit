@@ -2,7 +2,7 @@
 
 Where BingeBandit stands, written so the next person (or AI session) can pick it up cold. Read **Start here** first; everything under **Log** is the history of each piece of work, newest first, with what was and wasn't tested.
 
-_Last updated: 2026-12-07. Latest release v0.60.3, 64 schema migrations._
+_Last updated: 2026-12-08. Latest release v0.60.3, 64 schema migrations._
 
 
 ## Start here
@@ -69,6 +69,16 @@ Most outside services and all hardware were only tested against fakes. These are
 Add a dated `##` section at the top of the log (right under `# Log`, not above **Start here**) for each piece of work: what changed (with file and function names), the migration number if any, and what was and wasn't tested. Update **Open work** and **Never tried for real** when they change, and the date and release line above.
 
 # Log
+
+## Web app: compression, smaller first load, crash screen, loading placeholders (2026-12-08, no migration)
+
+Michael asked for polish and speed; he picked all four web items from the list (the security review has its own thread).
+
+- **Compression** (`api/compress.go`, `compress` in the router after `s.network`): gzip for JSON, scripts, styles, HTML, XML guides, WebVTT, SVG and the manifest when the client asks for it. Range requests, HEAD, 204/304, bodies under 1 KB and every other type (video, audio, images, HLS playlists, the Watch Together event stream) pass through untouched, and uncompressed responses keep `ReadFrom`, so files still go out with sendfile. Roku and ExoPlayer don't send `Accept-Encoding: gzip` by default, so they see no change. The web app's main script went from 720 KB on the wire to 128 KB.
+- **Smaller first load** (`App.tsx`): Admin pages, Sports, Live TV guide, Recordings, Requests, Account, Discover, Profile and Link device load when first opened. Main chunk 720 KB → 416 KB (206 → 127 KB gzipped). `Layout` wraps its `Outlet` in `Suspense` with `PageSkeleton`.
+- **Crash screen** (`components/ErrorBoundary.tsx`): around the page in `Layout` (menu stays; changing page clears it) and around the whole app in `main.tsx`. "Something went wrong" with Reload, Go back and the error under Details. A chunk that's gone after an update reloads the page once by itself (`bb.chunkReload` in sessionStorage), then says "BingeBandit was updated".
+- **Loading placeholders** (`components/Skeleton.tsx`, `.skel*` in `styles.css`): Home (spotlight and rows), title pages, libraries (grid and the Recommended rows), collections, row pages, playlists and people pages show grey shapes in the page's own layout instead of a blank `page-loading` box; other pages that had one show `PageSkeleton`. They fade in after 150 ms so quick loads don't flash, and stop shimmering with reduced motion.
+- **Tested:** `TestCompress` (JSON compressed; video, 204, small, event stream, Range, identity and `gzip;q=0` not), `go test ./internal/api ./internal/web`, web typecheck and build, curl against a local server (script gzipped, Range not), and Playwright against a local server: Home and title skeletons with the API held back, a lazily loaded admin page, the crash screen from a broken `/api/home` and clearing it by moving to another page. **Not tried:** the TV apps (unchanged; the TV app's fetch gets gzip transparently), the Windows app, a real release's stale-chunk reload.
 
 ## Year-numbered seasons (Looney Tunes) scan (2026-12-06)
 

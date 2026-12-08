@@ -12,6 +12,7 @@ import { Row } from '../components/Row'
 import { useApi, useDocumentTitle } from '../hooks'
 import { smartRuleText } from '../format'
 import type { Collection, Item, Visibility } from '../types'
+import { GridPageSkeleton } from '../components/Skeleton'
 
 const PAGE = 120
 
@@ -107,7 +108,7 @@ export default function CollectionPage() {
     api.get<CollectionPageData>(`/api/collections/${id}?limit=${Math.max(PAGE, items.length + 1)}${sortQuery}`).then(setData, () => undefined)
 
   if (error) return <div className="page"><div className="empty">{error}</div></div>
-  if (!data) return <div className="page-loading" />
+  if (!data) return <GridPageSkeleton />
   const { collection } = data
   const sort = picked || (data.sort ?? collection.sort) || 'release'
   const sorts = viewerSorts.filter(([v]) => v !== 'list' || !!collection.listUrl || sort === 'list')

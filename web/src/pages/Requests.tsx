@@ -7,6 +7,7 @@ import { RequestCard, RequestModal, RequestStatus, seasonText } from '../compone
 import { Row } from '../components/Row'
 import { useApi, useDocumentTitle } from '../hooks'
 import type { ProblemReport, RequestableTitle, RequestLimit, TitleRequest } from '../types'
+import { PageSkeleton } from '../components/Skeleton'
 
 interface RequestList {
   requests: TitleRequest[]
@@ -102,7 +103,7 @@ export default function RequestsPage() {
     return () => window.clearTimeout(t)
   }, [q, setParams])
 
-  if (!data) return <div className="page-loading" />
+  if (!data) return <PageSkeleton />
   const pending = data.requests.filter((r) => r.status === 'pending' || r.status === 'parent')
   const restAll = data.requests.filter((r) => r.status !== 'pending' && r.status !== 'parent')
   const rest = sort === 'wanted' ? [...restAll].sort((a, b) => b.people - a.people) : restAll
@@ -398,7 +399,7 @@ function Problems({ admin, onChange }: { admin: boolean; onChange: () => void })
     reload()
     onChange()
   }
-  if (!data) return <div className="page-loading" />
+  if (!data) return <PageSkeleton />
   return (
     <>
       {admin && (
@@ -474,7 +475,7 @@ function PeopleRules() {
   const settings = useApi<Record<string, string>>('/api/admin/settings')
   const s = settings.data
   const people = useMemo(() => (data ?? []).filter((p) => !p.isAdmin), [data])
-  if (!data || !s) return <div className="page-loading" />
+  if (!data || !s) return <PageSkeleton />
   const save = async (p: PersonRules, change: Partial<PersonRules['rules']>) => {
     await api.put(`/api/admin/requests/rules/${p.id}`, { ...p.rules, ...change }).catch((e) => alert(e.message))
     reload()

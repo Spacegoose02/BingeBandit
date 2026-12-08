@@ -14,6 +14,7 @@ import { useApi, useDocumentTitle } from '../hooks'
 import { isVideoLibrary, libraryKinds } from '../libraryKinds'
 import { MediaLibraryView } from './MediaLibrary'
 import type { Collection, HubRow, Item, Library } from '../types'
+import { GridSkeleton, GridPageSkeleton, RowSkeleton } from '../components/Skeleton'
 
 const PAGE = 120
 const sorts = [
@@ -99,7 +100,7 @@ export default function LibraryPage() {
   // Music, audiobook and photo libraries have their own page.
   const { data: libraries } = useApi<Library[]>('/api/libraries')
   const lib = libraries?.find((l) => String(l.id) === id)
-  if (!libraries) return <div className="page-loading" />
+  if (!libraries) return <GridPageSkeleton />
   if (lib && !isVideoLibrary(lib.kind)) return <MediaLibraryView key={id} library={lib} />
   return <LibraryView key={id} id={id!} />
 }
@@ -300,6 +301,7 @@ function LibraryView({ id }: { id: string }) {
               </button>
             )}
           </div>
+          {loading && items.length === 0 && <GridSkeleton />}
           {!loading && items.length === 0 && (
             <div className="empty">
               {filters ? 'Nothing here matches these filters.' : 'This library is empty. Scans can take a few minutes for big folders.'}
@@ -409,7 +411,13 @@ function RecommendedTab({ library }: { library: Library }) {
           <span className="muted small">Pick which rows and collections show here, on Home and on Friends' Home.</span>
         </div>
       )}
-      {loading && <div className="page-loading" />}
+      {loading && (
+        <div className="rows">
+          <RowSkeleton />
+          <RowSkeleton />
+          <RowSkeleton />
+        </div>
+      )}
       {data?.length === 0 && <div className="empty">Nothing to recommend yet. The Library tab has everything.</div>}
       <div className="library-hubs">
         {data?.map((row) => {

@@ -10,6 +10,7 @@ import { Row } from '../components/Row'
 import { useApi, useDocumentTitle } from '../hooks'
 import { api, img } from '../api'
 import type { FriendActivity, HomeData, Item, Recommendation } from '../types'
+import { HomeSkeleton } from '../components/Skeleton'
 
 /** What people who chose to share are watching right now. */
 function FriendsRow() {
@@ -117,7 +118,7 @@ export default function Home() {
     }
   }, [reload])
 
-  if (loading) return <div className="page-loading" />
+  if (loading) return <HomeSkeleton />
   if (error) return <div className="page"><div className="empty">Could not load home: {error}</div></div>
   if (!data) return null
 

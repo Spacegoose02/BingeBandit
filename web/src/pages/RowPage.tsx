@@ -5,6 +5,7 @@ import { readBack, writeBack } from '../backState'
 import { PosterCard } from '../components/Cards'
 import { useApi, useDocumentTitle } from '../hooks'
 import type { Item } from '../types'
+import { GridPageSkeleton } from '../components/Skeleton'
 
 const PAGE = 120
 
@@ -66,7 +67,7 @@ export default function RowPage() {
   }, [data, ended, items, query])
 
   if (error) return <div className="page"><div className="empty">{error}</div></div>
-  if (!data) return <div className="page-loading" />
+  if (!data) return <GridPageSkeleton />
   return (
     <div className="page">
       <header className="page-head">

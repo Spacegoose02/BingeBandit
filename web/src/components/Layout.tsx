@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { useApi } from '../hooks'
@@ -14,6 +14,8 @@ import { SelectionProvider } from './Selection'
 import { TogetherInvites } from './Together'
 import { DesktopUpdateNotice } from './DesktopUpdate'
 import { ServerProblemsBanner } from './ServerProblems'
+import ErrorBoundary from './ErrorBoundary'
+import { PageSkeleton } from './Skeleton'
 
 export default function Layout() {
   const { user, logout } = useAuth()
@@ -222,7 +224,11 @@ export default function Layout() {
         <ServerProblemsBanner admin={!!user?.isAdmin} />
         <TogetherInvites />
         <SelectionProvider>
-          <Outlet />
+          <ErrorBoundary resetKey={loc.pathname}>
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </SelectionProvider>
       </main>
       <CastBar />
