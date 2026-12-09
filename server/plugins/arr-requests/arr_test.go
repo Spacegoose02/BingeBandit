@@ -47,7 +47,9 @@ func (f *fakeArr) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `[{"title":"Andor","year":2022,"tmdbId":83867,"tvdbId":393189,"titleSlug":"andor",
 			"seasons":[{"seasonNumber":0},{"seasonNumber":1},{"seasonNumber":2}]}]`)
 	case p == "/episode":
-		io.WriteString(w, `[{"id":51,"seasonNumber":1,"episodeNumber":1},{"id":52,"seasonNumber":1,"episodeNumber":2}]`)
+		io.WriteString(w, `[{"id":51,"seasonNumber":1,"episodeNumber":1},{"id":52,"seasonNumber":1,"episodeNumber":2},
+			{"id":61,"seasonNumber":2,"episodeNumber":1,"monitored":false,"hasFile":true},{"id":62,"seasonNumber":2,"episodeNumber":2,"monitored":false},
+			{"id":63,"seasonNumber":2,"episodeNumber":3,"monitored":true}]`)
 	case p == "/history/series":
 		io.WriteString(w, `[{"id":900,"episodeId":51},{"id":901,"episodeId":52}]`)
 	case p == "/history/movie":
@@ -114,6 +116,10 @@ func TestSendAndTrack(t *testing.T) {
 	if !sonarr.did(`PUT /api/v3/series/3`) || !sonarr.did(`{"monitored":true,"seasonNumber":2}`) ||
 		!sonarr.did(`POST /api/v3/command {"name":"SeasonSearch","seasonNumber":2,"seriesId":3}`) {
 		t.Errorf("Severance season 2: %v", sonarr.calls)
+	}
+	// Season 2's missing episode someone unticked is followed again before the search.
+	if !sonarr.did(`PUT /api/v3/episode/monitor {"episodeIds":[62],"monitored":true}`) {
+		t.Errorf("Severance's missing episodes not followed: %v", sonarr.calls)
 	}
 	if !sonarr.did(`POST /api/v3/series`) || !sonarr.did(`"rootFolderPath":"/tv"`) || !sonarr.did(`"tvdbId":393189`) {
 		t.Errorf("Andor not added: %v", sonarr.calls)

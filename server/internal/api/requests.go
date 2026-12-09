@@ -357,9 +357,11 @@ func (s *Server) placeRequest(u *store.User, in requestInput, source string) (*s
 		in.Overview = string([]rune(in.Overview)[:2000])
 	}
 	status := s.statusFor(u)
+	// Past serverCovers, what's asked for isn't all here, so a request
+	// that was marked in starts over even when it already lists it.
 	t, outcome, err := s.Store.RequestTitle(u.ID, &store.TitleRequest{Kind: in.Kind, TMDBID: in.TMDBID, Title: in.Title,
 		Year: in.Year, Poster: poster, Overview: in.Overview, Note: in.Note, Seasons: in.Seasons, FourK: in.FourK,
-		LibraryID: in.LibraryID, ReleaseDate: in.ReleaseDate}, status, source)
+		LibraryID: in.LibraryID, ReleaseDate: in.ReleaseDate}, status, source, true)
 	if err != nil {
 		return nil, "", err
 	}
@@ -479,17 +481,52 @@ func (s *Server) serverCovers(in requestInput) bool {
 		return false
 	}
 	if in.Kind == "show" && len(in.Seasons) > 0 {
-		have, err := s.Store.ShowSeasons(in.TMDBID)
-		if err != nil {
-			return false // can't tell; let the request through
+		return s.seasonsComplete(in.TMDBID, in.Seasons)
+	}
+	return true
+}
+
+// seasonsComplete tells whether the server has every episode of these
+// seasons of a show: as many as TMDB lists, or (when TMDB can't be asked)
+// at least one.
+func (s *Server) seasonsComplete(tmdbID int64, seasons []int) bool {
+	have, err := s.Store.ShowSeasons(tmdbID)
+	if err != nil {
+		return false // can't tell; let the request through
+	}
+	var totals map[int]int
+	for _, n := range seasons {
+		if have[n] == 0 {
+			return false
 		}
-		for _, n := range in.Seasons {
-			if have[n] == 0 {
-				return false
-			}
+		if totals == nil {
+			totals = s.seasonEpisodes(tmdbID)
+		}
+		if have[n] < totals[n] {
+			return false
 		}
 	}
 	return true
+}
+
+// seasonEpisodes is how many episodes TMDB lists in each season of a show,
+// or an empty map when it can't be asked.
+func (s *Server) seasonEpisodes(tmdbID int64) map[int]int {
+	out := map[int]int{}
+	if s.Metadata == nil || !s.Metadata.Enabled() {
+		return out
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	info, err := s.Metadata.TitleInfo(ctx, "show", tmdbID)
+	if err != nil {
+		slog.Warn("requests: season episodes", "tmdb", tmdbID, "err", err)
+		return out
+	}
+	for _, se := range info.Seasons {
+		out[se.Number] = se.Episodes
+	}
+	return out
 }
 
 // createRequest asks for a title.
@@ -772,6 +809,10 @@ func (s *Server) markArrivedRequests() {
 		return
 	}
 	for _, t := range list {
+		// A season with some episodes here isn't in until they all are.
+		if t.Kind == "show" && len(t.Seasons) > 0 && !s.seasonsComplete(t.TMDBID, t.Seasons) {
+			continue
+		}
 		if err := s.Store.SetRequestStatus(t.ID, store.RequestAvailable, "", "", 0); err != nil {
 			continue
 		}
@@ -826,7 +867,9 @@ func (s *Server) titleInfo(w http.ResponseWriter, r *http.Request) {
 		}
 		asked := map[int]bool{}
 		whole := false
-		if ann.Request != nil && ann.Request.Status != store.RequestDeclined {
+		// A request that came in (or was declined) doesn't stop anyone
+		// asking for what's still missing.
+		if ann.Request != nil && ann.Request.Status != store.RequestDeclined && ann.Request.Status != store.RequestAvailable {
 			whole = len(ann.Request.Seasons) == 0
 			for _, n := range ann.Request.Seasons {
 				asked[n] = true
