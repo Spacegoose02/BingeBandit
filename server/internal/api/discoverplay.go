@@ -154,15 +154,24 @@ func lookUpDiscoverStream(ctx context.Context, id string) (*discoverStream, int,
 	return st, 0, nil
 }
 
-// discoverVideoID reads the video id and checks it's on the Discover page,
-// so the server only passes on videos an admin chose.
+// discoverVideoID reads the video id and checks it's on the Discover page
+// or is the trailer of a title in the library, so the server only passes on
+// videos an admin chose or metadata named.
 func (s *Server) discoverVideoID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := chi.URLParam(r, "vid")
 	if !reVideoKey.MatchString(id) {
 		writeErr(w, http.StatusBadRequest, "bad video id")
 		return "", false
 	}
+	// A stream resolved lately already passed this check (and a trailer's
+	// parts are asked for many times).
+	if s.discoverStreams.get(id) != nil {
+		return id, true
+	}
 	ok, err := s.Store.HasDiscoverVideo(id)
+	if err == nil && !ok {
+		ok, err = s.Store.HasItemTrailer(id)
+	}
 	if err != nil {
 		writeStoreErr(w, err)
 		return "", false

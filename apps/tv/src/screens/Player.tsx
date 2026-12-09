@@ -169,7 +169,7 @@ interface PreRollStep {
 /**
  * Plays what the viewer turned on before a movie that starts from the
  * beginning: trailer files of other movies, then the server's intro video.
- * (YouTube trailers only play in the web player.)
+ * (Other titles' YouTube trailers only play in the web player.)
  */
 export default function Player({ id, start = 0, together, offline }: { id: number; start?: number; together?: string; offline?: boolean }) {
   // Watching together skips the trailers and intro, to stay with the others;
@@ -217,9 +217,9 @@ export function TrailerScreen({ url, title }: { url: string; title: string }) {
 }
 
 /**
- * A Discover video, played here rather than in the YouTube app: the server
- * finds its stream with yt-dlp and passes it on. When it can't, the YouTube
- * app is offered instead. Back or the end returns to Discover.
+ * A Discover video or a title's YouTube trailer, played here rather than in
+ * the YouTube app: the server finds its stream with yt-dlp and passes it on.
+ * When it can't, the YouTube app is offered instead. Back or the end returns.
  */
 export function YouTubeScreen({ id, title }: { id: string; title: string }) {
   const nav = useNav()

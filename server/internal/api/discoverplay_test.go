@@ -139,6 +139,21 @@ func TestDiscoverVideoPlays(t *testing.T) {
 	if rec := get("/api/discover/videos/ccccccccccc", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("other video: %d", rec.Code)
 	}
+
+	// ...and the trailers of titles in the library (a show's, here), for the
+	// TV apps' Trailer button.
+	lib := &store.Library{Name: "TV", Kind: "shows", Paths: []string{t.TempDir()}}
+	st.CreateLibrary(lib)
+	show, err := st.UpsertItem(&store.Item{LibraryID: lib.ID, Kind: "show", Title: "Firefly", MatchKey: "show:firefly"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateMetadata(show, &store.Item{Title: "Firefly", SortTitle: "Firefly", Trailer: "ccccccccccc"}); err != nil {
+		t.Fatal(err)
+	}
+	if rec := get("/api/discover/videos/ccccccccccc", ""); rec.Code != http.StatusOK {
+		t.Fatalf("show trailer: %d %s", rec.Code, rec.Body)
+	}
 }
 
 // A lookup carries on when the TV stops waiting, presses that come while it
