@@ -95,6 +95,8 @@ export interface APIKey {
   prefix: string
   createdAt: number
   lastUsed: number
+  /** Reads Live TV, artwork and plugin feeds only, never as an admin. */
+  limited: boolean
 }
 
 export interface Webhook {

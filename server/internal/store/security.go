@@ -70,6 +70,10 @@ type APIKey struct {
 	Prefix    string `json:"prefix"` // first characters, to recognise a key
 	CreatedAt int64  `json:"createdAt"`
 	LastUsed  int64  `json:"lastUsed"`
+	// Limited keys only read Live TV, images and plugin feeds, and never act
+	// as an admin: they end up in IPTV apps, Plex and RSS readers as part of
+	// a URL, where they're easy to leak.
+	Limited bool `json:"limited"`
 }
 
 // APIKeyPrefix marks BingeBandit keys so they're easy to spot (and to scan for in leaks).
@@ -77,12 +81,17 @@ const APIKeyPrefix = "bb_"
 
 // CreateAPIKey returns the new key; only its hash is stored, so it can't be shown again.
 func (s *Store) CreateAPIKey(userID int64, name string) (string, *APIKey, error) {
+	return s.CreateScopedAPIKey(userID, name, false)
+}
+
+// CreateScopedAPIKey is CreateAPIKey, limited to reading Live TV and feeds when limited is set.
+func (s *Store) CreateScopedAPIKey(userID int64, name string, limited bool) (string, *APIKey, error) {
 	b := make([]byte, 24)
 	rand.Read(b)
 	key := APIKeyPrefix + hex.EncodeToString(b)
-	k := &APIKey{Name: name, Prefix: key[:9], CreatedAt: now()}
-	res, err := s.db.Exec(`INSERT INTO api_keys (user_id, name, key_hash, prefix, created_at) VALUES (?, ?, ?, ?, ?)`,
-		userID, name, hashToken(key), k.Prefix, k.CreatedAt)
+	k := &APIKey{Name: name, Prefix: key[:9], CreatedAt: now(), Limited: limited}
+	res, err := s.db.Exec(`INSERT INTO api_keys (user_id, name, key_hash, prefix, created_at, limited) VALUES (?, ?, ?, ?, ?, ?)`,
+		userID, name, hashToken(key), k.Prefix, k.CreatedAt, boolInt(limited))
 	if err != nil {
 		return "", nil, err
 	}
@@ -91,7 +100,7 @@ func (s *Store) CreateAPIKey(userID int64, name string) (string, *APIKey, error)
 }
 
 func (s *Store) APIKeys(userID int64) ([]APIKey, error) {
-	rows, err := s.db.Query(`SELECT id, name, prefix, created_at, last_used FROM api_keys WHERE user_id = ? ORDER BY created_at DESC`, userID)
+	rows, err := s.db.Query(`SELECT id, name, prefix, created_at, last_used, limited FROM api_keys WHERE user_id = ? ORDER BY created_at DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +108,7 @@ func (s *Store) APIKeys(userID int64) ([]APIKey, error) {
 	out := []APIKey{}
 	for rows.Next() {
 		var k APIKey
-		if err := rows.Scan(&k.ID, &k.Name, &k.Prefix, &k.CreatedAt, &k.LastUsed); err != nil {
+		if err := rows.Scan(&k.ID, &k.Name, &k.Prefix, &k.CreatedAt, &k.LastUsed, &k.Limited); err != nil {
 			return nil, err
 		}
 		out = append(out, k)
@@ -120,22 +129,30 @@ func (s *Store) DeleteAPIKey(userID, id int64) error {
 
 // UserByAPIKey authenticates a request carrying an API key.
 func (s *Store) UserByAPIKey(key string) (*User, error) {
+	u, _, err := s.UserByScopedAPIKey(key)
+	return u, err
+}
+
+// UserByScopedAPIKey is UserByAPIKey, also saying whether the key is limited.
+func (s *Store) UserByScopedAPIKey(key string) (*User, bool, error) {
 	if !strings.HasPrefix(key, APIKeyPrefix) {
-		return nil, ErrNotFound
+		return nil, false, ErrNotFound
 	}
 	h := hashToken(key)
 	var uid, lastUsed int64
-	err := s.db.QueryRow(`SELECT user_id, last_used FROM api_keys WHERE key_hash = ?`, h).Scan(&uid, &lastUsed)
+	var limited bool
+	err := s.db.QueryRow(`SELECT user_id, last_used, limited FROM api_keys WHERE key_hash = ?`, h).Scan(&uid, &lastUsed, &limited)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
+		return nil, false, ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if t := now(); t-lastUsed > 300 {
 		s.db.Exec(`UPDATE api_keys SET last_used = ? WHERE key_hash = ?`, t, h)
 	}
-	return s.UserByID(uid)
+	u, err := s.UserByID(uid)
+	return u, limited, err
 }
 
 // ---- webhooks ----

@@ -7,7 +7,7 @@ The API is still pre-1.0. Endpoints listed here are expected to stay; fields may
 
 ## Authenticating
 
-Create an **API key** under *Account → API keys* (keys start with `bb_`). A key acts as you, with your library access and admin rights if you have them. Delete it there to revoke it.
+Create an **API key** under *Account → API keys* (keys start with `bb_`). A full key acts as you, with your library access and admin rights if you have them. A **read-only** key (`limited`) only makes GET requests under `/live/`, `/images/` and `/plugins/` (playlists, guides, tuner streams, artwork and plugin feeds), never as an admin, so it's the one to put in a URL for an IPTV app, Plex or an RSS reader. Anything else answers 403. Delete a key there to revoke it.
 
 Send it either way:
 
@@ -56,7 +56,7 @@ Rules:
 | PUT | `/me/password` | `{current, new}`. |
 | GET | `/me/history` | Your recent plays. |
 | GET / DELETE | `/me/sessions`, `/me/sessions/{id}` | Signed-in devices; sign one out. |
-| GET / POST / DELETE | `/me/keys`, `/me/keys/{id}` | API keys. POST `{name}` returns `{key, info}`; the key is only shown then. |
+| GET / POST / DELETE | `/me/keys`, `/me/keys/{id}` | API keys. POST `{name, limited}` returns `{key, info}`; the key is only shown then. `limited: true` makes a read-only key. |
 | GET / DELETE | `/me/identities`, `/me/identities/{id}` | Accounts linked for single sign-on. |
 | PUT | `/me/share-activity` | `{share: true}` lets others see what you're watching. |
 | GET | `/me/export/history.csv`, `/me/export/letterboxd.csv` | Your watch history as CSV (TMDB ids), or finished movies in Letterboxd's import format. |

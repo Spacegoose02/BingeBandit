@@ -699,13 +699,14 @@ function APIKeys() {
   const { data: keys, reload } = useApi<APIKey[]>('/api/me/keys')
   const { data: channels } = useApi<unknown[]>('/api/live/channels')
   const [name, setName] = useState('')
+  const [limited, setLimited] = useState(true)
   const [created, setCreated] = useState<string | null>(null)
   const [error, setError] = useState('')
   const create = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
     try {
-      const res = await api.post<{ key: string }>('/api/me/keys', { name })
+      const res = await api.post<{ key: string }>('/api/me/keys', { name, limited })
       setCreated(res.key)
       setName('')
       reload()
@@ -722,8 +723,10 @@ function APIKeys() {
     <div className="panel form" style={{ marginBottom: 20 }}>
       <h3>API keys</h3>
       <p className="muted small">
-        For scripts, Home Assistant, or IPTV apps that load the playlist and guide URLs. A key acts as you, with your library
-        access. Send it as <code>Authorization: Bearer …</code> or <code>?token=…</code>.
+        For scripts, Home Assistant, or IPTV apps that load the playlist and guide URLs. A full key acts as you, with your library
+        access{' '}(and admin powers, if you have them). A read-only key only reads Live TV, artwork and plugin feeds such as the
+        watchlist RSS feed, which is all a link in another app needs. Send it as <code>Authorization: Bearer …</code> or{' '}
+        <code>?token=…</code>.
       </p>
       {created && (
         <div className="recovery">
@@ -742,7 +745,7 @@ function APIKeys() {
               <div className="grow">
                 <div>{k.name}</div>
                 <div className="muted small">
-                  <code>{k.prefix}…</code> · created {when(k.createdAt)} · last used {when(k.lastUsed)}
+                  <code>{k.prefix}…</code> · {k.limited ? 'read-only' : 'full access'} · created {when(k.createdAt)} · last used {when(k.lastUsed)}
                 </div>
               </div>
               <button className="btn btn-glass btn-sm danger" onClick={() => remove(k)} aria-label={`Delete ${k.name}`}>
@@ -754,6 +757,9 @@ function APIKeys() {
       )}
       <form className="inline-form" onSubmit={create}>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Key name, e.g. TiviMate" required />
+        <label className="check">
+          <input type="checkbox" checked={limited} onChange={(e) => setLimited(e.target.checked)} /> Read-only: Live TV and feeds
+        </label>
         <button className="btn btn-primary">Create key</button>
       </form>
       {error && <div className="form-error">{error}</div>}
