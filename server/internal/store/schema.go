@@ -1121,4 +1121,9 @@ ALTER TABLE problem_reports_new RENAME TO problem_reports;
 CREATE INDEX problem_reports_status ON problem_reports(status, created_at);
 CREATE INDEX problem_reports_item ON problem_reports(item_id);
 `,
+	// API keys that only read Live TV, images and plugin feeds, for the
+	// URLs handed to IPTV apps, Plex and RSS readers (security review).
+	`
+ALTER TABLE api_keys ADD COLUMN limited INTEGER NOT NULL DEFAULT 0;
+`,
 }

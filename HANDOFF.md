@@ -80,6 +80,16 @@ Michael asked for polish and speed; he picked all four web items from the list (
 - **Loading placeholders** (`components/Skeleton.tsx`, `.skel*` in `styles.css`): Home (spotlight and rows), title pages, libraries (grid and the Recommended rows), collections, row pages, playlists and people pages show grey shapes in the page's own layout instead of a blank `page-loading` box; other pages that had one show `PageSkeleton`. They fade in after 150 ms so quick loads don't flash, and stop shimmering with reduced motion.
 - **Tested:** `TestCompress` (JSON compressed; video, 204, small, event stream, Range, identity and `gzip;q=0` not), `go test ./internal/api ./internal/web`, web typecheck and build, curl against a local server (script gzipped, Range not), and Playwright against a local server: Home and title skeletons with the API held back, a lazily loaded admin page, the crash screen from a broken `/api/home` and clearing it by moving to another page. **Not tried:** the TV apps (unchanged; the TV app's fetch gets gzip transparently), the Windows app, a real release's stale-chunk reload.
 
+## See and switch off the collections that add titles to Cinemask (2026-12-08, no migration)
+
+Michael asked how to tell which collections send movies to Cinemask: the only way was opening each collection's editor. Cinemask Upgrades 1.6.0 adds a **Collections** page (Admin → Plugins → Cinemask Upgrades → Collections, `collections.html`) listing every collection in the plugin's `collections.json` with its name, library, last check, missing and handed-over counts and error, with Monitor and Search switches per row and an on/off switch for the whole feature.
+
+- The global switch saves the plugin's `collections` setting through the new plugin API `PUT /settings` (any plugin can change its own settings; `Host.SaveSettings` keeps the ones left out). Turning it on runs every collection at once.
+- Names come from the new plugin API `GET /collections/{id}`; a collection that answers 404 is dropped from `collections.json`.
+- Turning a collection off now works while the feature is off (turning one on still answers 409).
+- The collection editor's Cinemask section links to the page.
+- **Tested:** `TestCollectionsPage` (plugin), the plugin API calls in `TestPluginRoundTrip`, `go test ./plugins/cinemask-upgrades ./internal/api`. The page was checked in a browser against stubbed responses only, not on the real server.
+
 ## Year-numbered seasons (Looney Tunes) scan (2026-12-06)
 
 TMDB and TheTVDB number some shows by year: Looney Tunes is Season 1929, 1930 and so on. The scanner only read 1 to 3 digit seasons, so `S1929E01` files and `Season 1929` folders failed with "cannot find season/episode" and the show only had whatever was filed under Season 01-13 (which TMDB doesn't have for it).

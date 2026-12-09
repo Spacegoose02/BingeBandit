@@ -184,6 +184,7 @@ func (s *Server) pluginAPI(r chi.Router) {
 	r.Get("/settings", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, s.Plugins.Settings(currentPlugin(r)))
 	})
+	r.Put("/settings", s.pluginSaveSettings)
 	r.Post("/log", s.pluginLog)
 	r.Get("/users", s.pluginUsers)
 	r.Get("/libraries", s.libraries)
@@ -193,6 +194,7 @@ func (s *Server) pluginAPI(r chi.Router) {
 	r.Get("/search", s.search)
 	r.Get("/files", s.pluginFiles)
 	r.Get("/files/{id}/direct", s.directPlay)
+	r.Get("/collections/{id}", s.pluginCollection)
 	r.Get("/collections/{id}/missing", s.pluginCollectionMissing)
 	r.Get("/requests", s.pluginRequests)
 	r.Put("/requests/{id}", s.pluginUpdateRequest)
@@ -218,6 +220,45 @@ func (s *Server) pluginInfo(w http.ResponseWriter, r *http.Request) {
 		"id": p.ID, "server": s.Store.Setting(store.SettingServerName), "version": s.Version,
 		"settings": s.Plugins.Settings(p),
 	})
+}
+
+// pluginSaveSettings lets a plugin change its own settings, such as an
+// on/off switch on its own page. Settings it leaves out keep their values,
+// and the plugin hears "plugin.settings" as when an admin saves them.
+func (s *Server) pluginSaveSettings(w http.ResponseWriter, r *http.Request) {
+	var values map[string]string
+	if err := readJSON(r, &values); err != nil {
+		writeErr(w, http.StatusBadRequest, "send an object of setting values (strings)")
+		return
+	}
+	p := currentPlugin(r)
+	if err := s.Plugins.SaveSettings(p.ID, values); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	fresh, err := s.Store.Plugin(p.ID)
+	if err != nil {
+		writeStoreErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.Plugins.Settings(fresh))
+}
+
+// pluginCollection names a collection and its library, for plugins that
+// list the collections they work for.
+func (s *Server) pluginCollection(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	c, err := s.Store.Collection(id)
+	if err != nil {
+		writeStoreErr(w, err)
+		return
+	}
+	library := ""
+	if l, err := s.Store.Library(c.LibraryID); err == nil {
+		library = l.Name
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": c.ID, "name": c.Name, "libraryId": c.LibraryID, "library": library,
+		"tmdbId": c.TMDBID, "listUrl": c.ListURL})
 }
 
 // pluginCollectionMissing lists the titles a collection's TMDB collection or

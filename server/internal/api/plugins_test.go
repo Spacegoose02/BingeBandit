@@ -166,6 +166,27 @@ func TestPluginRoundTrip(t *testing.T) {
 		t.Errorf("settings kept: %v %v", conf, err)
 	}
 
+	// A plugin can change its own settings (its page's switches); the rest
+	// keep their values and the plugin is told.
+	if err := p.Call(ctx, "PUT", "/settings", map[string]string{"colour": "blue"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if conf, err := p.Settings(ctx); err != nil || conf["token"] != "s3cret" || conf["colour"] != "blue" {
+		t.Errorf("plugin's own settings: %v %v", conf, err)
+	}
+	for len(events) > 0 {
+		<-events
+	}
+	// It can name a collection and its library.
+	col, err := st.CreateCollection(lib.ID, "Kids Classics", store.SmartRules{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var info map[string]any
+	if err := p.Call(ctx, "GET", "/collections/"+strconv.FormatInt(col.ID, 10), nil, &info); err != nil || info["name"] != "Kids Classics" || info["library"] != "Movies" {
+		t.Errorf("collection: %v %v", err, info)
+	}
+
 	// The plugin API, acting as ann.
 	uid := strconv.FormatInt(ann.ID, 10)
 	var found []store.Item
