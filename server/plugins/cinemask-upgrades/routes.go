@@ -15,6 +15,9 @@ import (
 //go:embed page.html
 var page []byte
 
+//go:embed collections.html
+var collectionsPage []byte
+
 // routes are the Upgrades page and its calls, for admins only. Each call is
 // a fixed Cinemask operation; nothing passes an arbitrary path through.
 func (a *app) routes() http.Handler {
@@ -33,6 +36,13 @@ func (a *app) routes() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(page)
 	}))
+	mux.HandleFunc("GET /collections/{$}", admin(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(collectionsPage)
+	}))
+	mux.HandleFunc("GET /collection-list", admin(a.collectionList))
+	mux.HandleFunc("PUT /collections-enabled", admin(a.setCollectionsOn))
 	mux.HandleFunc("GET /report", admin(a.report))
 	mux.HandleFunc("GET /title", admin(a.title))
 	mux.HandleFunc("POST /monitor", admin(a.monitor))

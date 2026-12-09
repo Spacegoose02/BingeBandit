@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -130,16 +132,17 @@ func (a *app) setCollection(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad collection id"})
 		return
 	}
-	if !a.collectionsOn(r.Context()) {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "turn on collections in the Cinemask Upgrades plugin's settings first"})
-		return
-	}
 	var req struct {
 		Monitor bool `json:"monitor"`
 		Search  bool `json:"search"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad JSON"})
+		return
+	}
+	// Turning a collection off works even while the feature is off.
+	if (req.Monitor || req.Search) && !a.collectionsOn(r.Context()) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "turn on collections in the Cinemask Upgrades plugin's settings first"})
 		return
 	}
 	// Searching means monitoring: Cinemask only searches for what it monitors.
@@ -155,7 +158,101 @@ func (a *app) setCollection(w http.ResponseWriter, r *http.Request) {
 	if c.Monitor && a.kick != nil {
 		a.kick(id)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "monitor": c.Monitor, "search": c.Search})
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": a.collectionsOn(r.Context()), "monitor": c.Monitor, "search": c.Search})
+}
+
+// colInfo names a collection, from the plugin API.
+type colInfo struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	LibraryID int64  `json:"libraryId"`
+	Library   string `json:"library"`
+}
+
+func (a *app) collectionInfo(ctx context.Context, id int64) (colInfo, error) {
+	var out colInfo
+	err := a.p.Call(ctx, "GET", "/collections/"+strconv.FormatInt(id, 10), nil, &out)
+	return out, err
+}
+
+// colRow is one line of the Collections page.
+type colRow struct {
+	colInfo
+	Monitor bool   `json:"monitor"`
+	Search  bool   `json:"search"`
+	LastRun int64  `json:"lastRun,omitempty"`
+	Error   string `json:"error,omitempty"`
+	Missing int    `json:"missing"`
+	Added   int    `json:"added"`
+}
+
+// collectionList is every collection that has Cinemask switches on, or has
+// handed titles to Cinemask before, with whether the feature is on at all.
+// Collections that were deleted are dropped from the plugin's file.
+func (a *app) collectionList(w http.ResponseWriter, r *http.Request) {
+	a.cols.mu.Lock()
+	all := a.cols.load()
+	a.cols.mu.Unlock()
+	rows := []colRow{}
+	for k, c := range all {
+		id, _ := strconv.ParseInt(k, 10, 64)
+		if id <= 0 {
+			continue
+		}
+		info, err := a.info(r.Context(), id)
+		var apiErr *bbplugin.APIError
+		if errors.As(err, &apiErr) && apiErr.Status == http.StatusNotFound {
+			a.cols.update(id, func(*colConfig) *colConfig { return nil })
+			continue
+		}
+		if err != nil || info.Name == "" {
+			info = colInfo{ID: id, Name: "Collection " + k}
+		}
+		info.ID = id
+		rows = append(rows, colRow{colInfo: info, Monitor: c.Monitor, Search: c.Search, LastRun: c.LastRun,
+			Error: c.Error, Missing: c.Missing, Added: len(c.Added)})
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Monitor != rows[j].Monitor {
+			return rows[i].Monitor
+		}
+		return strings.ToLower(rows[i].Name) < strings.ToLower(rows[j].Name)
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": a.collectionsOn(r.Context()), "collections": rows})
+}
+
+// setCollectionsOn is the page's switch for the whole feature: it saves the
+// plugin's "collections" setting, as Admin → Plugins → Settings would.
+func (a *app) setCollectionsOn(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad JSON"})
+		return
+	}
+	v := strconv.FormatBool(req.Enabled)
+	if err := a.saveSetting(r.Context(), "collections", v); err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "couldn't save the setting: " + err.Error()})
+		return
+	}
+	// The server tells us too, but the page reloads before that arrives.
+	a.mu.Lock()
+	next := map[string]string{}
+	for k, old := range a.settings {
+		next[k] = old
+	}
+	next["collections"] = v
+	a.settings = next
+	a.mu.Unlock()
+	if req.Enabled && a.kickAll != nil {
+		a.kickAll()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": req.Enabled})
+}
+
+func (a *app) saveSettingAPI(ctx context.Context, key, value string) error {
+	return a.p.Call(ctx, "PUT", "/settings", map[string]string{key: value}, nil)
 }
 
 // watchCollections hands each switched-on collection's missing titles to

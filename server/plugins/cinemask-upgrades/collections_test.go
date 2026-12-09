@@ -69,3 +69,69 @@ func TestCollectionsAddMissing(t *testing.T) {
 		t.Fatalf("search run: %s", calls)
 	}
 }
+
+func TestCollectionsPage(t *testing.T) {
+	dir := t.TempDir()
+	a := &app{p: &bbplugin.Plugin{Manifest: manifest}, cols: &colStore{dir: func() string { return dir }}}
+	a.settings = map[string]string{"collections": "true"}
+	a.info = func(_ context.Context, id int64) (colInfo, error) {
+		switch id {
+		case 7:
+			return colInfo{ID: 7, Name: "Pixar", Library: "Kids Movies"}, nil
+		case 8:
+			return colInfo{ID: 8, Name: "Alien", Library: "Movies"}, nil
+		}
+		return colInfo{}, &bbplugin.APIError{Status: http.StatusNotFound, Message: "not found"}
+	}
+	var saved []string
+	a.saveSetting = func(_ context.Context, k, v string) error { saved = append(saved, k+"="+v); return nil }
+	kicked := 0
+	a.kickAll = func() { kicked++ }
+	a.cols.update(7, func(c *colConfig) *colConfig { c.Monitor, c.Search = true, true; return c })
+	a.cols.update(8, func(c *colConfig) *colConfig { c.Added = []string{"movie:348"}; return c })
+	a.cols.update(9, func(c *colConfig) *colConfig { c.Monitor = true; return c }) // deleted since
+	h := a.routes()
+	do := func(method, path, body string) (int, string) {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("X-BingeBandit-User-Id", "1")
+		req.Header.Set("X-BingeBandit-Admin", "true")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w.Code, w.Body.String()
+	}
+	if code, body := do("GET", "/collections/", ""); code != 200 || !strings.Contains(body, "<h1>Collections</h1>") {
+		t.Fatalf("page: %d", code)
+	}
+	// On ones first; the deleted one is dropped.
+	code, body := do("GET", "/collection-list", "")
+	if code != 200 || !strings.Contains(body, `"enabled":true`) || strings.Index(body, "Pixar") > strings.Index(body, "Alien") ||
+		!strings.Contains(body, `"added":1`) || strings.Contains(body, `"id":9`) {
+		t.Fatalf("list: %d %s", code, body)
+	}
+	if _, ok := a.cols.load()["9"]; ok {
+		t.Error("the deleted collection should be forgotten")
+	}
+	// Off for everything: the setting is saved and nothing runs.
+	if code, body := do("PUT", "/collections-enabled", `{"enabled":false}`); code != 200 || strings.Join(saved, ",") != "collections=false" || a.collectionsOn(context.Background()) {
+		t.Fatalf("off: %d %s %v", code, body, saved)
+	}
+	// One collection can still be turned off then, but not on.
+	if code, _ := do("PUT", "/collections/7", `{"monitor":false,"search":false}`); code != 200 || a.cols.get(7).Monitor {
+		t.Fatalf("turn off while off: %d", code)
+	}
+	if code, _ := do("PUT", "/collections/7", `{"monitor":true}`); code != http.StatusConflict {
+		t.Fatalf("turn on while off: %d", code)
+	}
+	if code, _ := do("PUT", "/collections-enabled", `{"enabled":true}`); code != 200 || !a.collectionsOn(context.Background()) || kicked != 1 {
+		t.Fatalf("on: %d kicked %d", code, kicked)
+	}
+	// Non-admins get nothing.
+	req := httptest.NewRequest("GET", "/collection-list", nil)
+	req.Header.Set("X-BingeBandit-User-Id", "2")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("non-admin: %d", w.Code)
+	}
+}

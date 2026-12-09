@@ -319,6 +319,9 @@ function CinemaskSwitches({ collectionId }: { collectionId: number }) {
           ? ` Last checked ${new Date(data.lastRun * 1000).toLocaleString()}: ${data.missing ?? 0} missing, ${data.added ?? 0} handed to Cinemask.`
           : ''}
       </span>
+      <a className="accent small" href="/api/plugins/cinemask-upgrades/collections/" target="_blank" rel="noreferrer">
+        See every collection that adds titles to Cinemask ↗
+      </a>
       {(error || data.error) && <span className="form-error">{error || data.error}</span>}
     </div>
   )

@@ -17,7 +17,7 @@ import (
 var manifest = bbplugin.Manifest{
 	ID:          "cinemask-upgrades",
 	Name:        "Cinemask Upgrades",
-	Version:     "1.5.0",
+	Version:     "1.6.0",
 	Description: "Finds movies and episodes below the quality you want and searches Cinemask for better copies, fetches approved title requests (with their progress), and files problem reports in Cinemask, which replaces the bad copies.",
 	Author:      "BingeBandit",
 	Homepage:    "https://github.com/Spacegoose02/cinemask",
@@ -31,7 +31,7 @@ var manifest = bbplugin.Manifest{
 		{Key: "min_bitrate", Label: "Also list files below this bitrate (Mbps; 0 is off)", Type: "number", Default: "0"},
 		{Key: "want_hdr", Label: "Also list 4K files without HDR", Type: "bool", Default: "false"},
 		{Key: "collections", Label: "Let collections add their missing titles to Cinemask", Type: "bool", Default: "false",
-			Help: "Each collection then gets Monitor and Search switches in its editor, both off until you turn them on."},
+			Help: "Each collection then gets Monitor and Search switches in its editor, both off until you turn them on. The plugin's Collections page lists every collection that has them on."},
 		{Key: "requests", Label: "Fetch title requests an admin approves", Type: "bool", Default: "true",
 			Help: "Approved requests (Requests in the sidebar) are added to Cinemask, which searches for them at once. Their download progress shows on the Requests page."},
 		{Key: "reports", Label: "Send problem reports to Cinemask", Type: "bool", Default: "true",
@@ -39,7 +39,7 @@ var manifest = bbplugin.Manifest{
 		{Key: "profile_4k", Label: "Quality profile for 4K requests", Type: "text",
 			Help: "The name of a Cinemask quality profile that gets 4K copies. 4K requests (turned on in Settings → Library) use it; without one they fail with a reminder."},
 	},
-	Pages: []bbplugin.Page{{Title: "Upgrades", Path: "/", Admin: true}},
+	Pages: []bbplugin.Page{{Title: "Upgrades", Path: "/", Admin: true}, {Title: "Collections", Path: "/collections/", Admin: true}},
 }
 
 type app struct {
@@ -58,8 +58,14 @@ type app struct {
 	// report how they're going.
 	listSent    func(ctx context.Context) ([]request, error)
 	setProgress func(ctx context.Context, id int64, p progress) error
-	// kick runs a collection at once after its switches change.
-	kick func(id int64)
+	// kick runs a collection at once after its switches change, and kickAll
+	// runs every one after the feature is turned on.
+	kick    func(id int64)
+	kickAll func()
+	// info names a collection and saveSetting changes one of the plugin's
+	// settings (tests replace them).
+	info        func(ctx context.Context, id int64) (colInfo, error)
+	saveSetting func(ctx context.Context, key, value string) error
 
 	mu       sync.Mutex
 	settings map[string]string
@@ -84,6 +90,9 @@ func main() {
 		a.watchCollections(ctx)
 	}
 	a.kick = func(id int64) { go a.runCollection(context.Background(), id) }
+	a.kickAll = func() { go a.runCollections(context.Background()) }
+	a.info = a.collectionInfo
+	a.saveSetting = a.saveSettingAPI
 	log.SetFlags(0)
 	if err := a.p.Run(); err != nil {
 		log.Fatal(err)
