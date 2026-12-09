@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { useApi, useDocumentTitle } from '../../hooks'
 import type { OIDCProvider, SportsLeague, Webhook } from '../../types'
+import { PageSkeleton } from '../../components/Skeleton'
 
 type Settings = Record<string, string>
 
@@ -77,7 +78,7 @@ export default function AdminSettings() {
     }
   }
 
-  if (!data) return <div className="page-loading" />
+  if (!data) return <PageSkeleton />
 
   return (
     <div className="page narrow">

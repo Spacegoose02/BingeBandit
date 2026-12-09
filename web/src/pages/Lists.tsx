@@ -9,6 +9,7 @@ import { SmartPlaylistEditor } from '../components/SmartPlaylistEditor'
 import { useApi, useDocumentTitle } from '../hooks'
 import { episodeLabel, formatRuntime } from '../format'
 import type { Item, Playlist } from '../types'
+import { GridPageSkeleton } from '../components/Skeleton'
 
 export function WatchlistPage() {
   useDocumentTitle('Watchlist')
@@ -228,7 +229,7 @@ export function PlaylistPage() {
   const [editing, setEditing] = useState(false)
   useDocumentTitle(data?.playlist.name)
   if (error) return <div className="page"><div className="empty">{error}</div></div>
-  if (!data) return <div className="page-loading" />
+  if (!data) return <GridPageSkeleton />
   const { playlist, items } = data
   // A playlist someone shared with you plays, but only its owner changes it.
   const mine = !playlist.owner

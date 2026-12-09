@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { useApi, useDocumentTitle } from '../../hooks'
 import type { Item, Library } from '../../types'
+import { PageSkeleton } from '../../components/Skeleton'
 
 type Settings = Record<string, string>
 
@@ -127,7 +128,7 @@ export default function AdminOverlays() {
     setNonce((n) => n + 1)
   }
 
-  if (!settings || !data) return <div className="page-loading" />
+  if (!settings || !data) return <PageSkeleton />
   const on = s.overlays_enabled === 'true'
 
   return (

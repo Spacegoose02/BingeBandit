@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon'
 import { useApi, useDocumentTitle } from '../hooks'
 import { timeAgo } from '../format'
 import type { Play, UserStats } from '../types'
+import { PageSkeleton } from '../components/Skeleton'
 
 interface ProfileData {
   user: { username: string; name?: string; createdAt: number; profilePublic: boolean; isMe: boolean }
@@ -51,7 +52,7 @@ export default function ProfilePage() {
   const { data, error, reload } = useApi<ProfileData>(`/api/profiles/${encodeURIComponent(username)}`)
   useDocumentTitle(data ? `${data.user.name || data.user.username}'s profile` : 'Profile')
   if (error) return <div className="page"><div className="empty">This profile is private or doesn't exist.</div></div>
-  if (!data) return <div className="page-loading" />
+  if (!data) return <PageSkeleton />
   const { user, stats, recent } = data
 
   const toggleShare = async () => {

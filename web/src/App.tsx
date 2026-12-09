@@ -11,29 +11,9 @@ import ItemPage from './pages/Item'
 import CollectionPage from './pages/Collection'
 import RowPage from './pages/RowPage'
 import PersonPage from './pages/Person'
-import { DiscoverPage } from './pages/Discover'
-import SportsPage from './pages/Sports'
 import { FavoritesPage, KidsTitlesPage, PlaylistPage, PlaylistsPage, WatchlistPage } from './pages/Lists'
-import ProfilePage from './pages/Profile'
-import AdminStatistics from './pages/admin/Statistics'
-import AdminLiveTV from './pages/admin/LiveTV'
-import LiveGuide from './pages/LiveGuide'
-import RecordingsPage from './pages/Recordings'
 import Search from './pages/Search'
-import RequestsPage from './pages/Requests'
-import Account from './pages/Account'
 import TVSetupSheet from './pages/TVSetupSheet'
-import LinkDevice from './pages/LinkDevice'
-import AdminDashboard from './pages/admin/Dashboard'
-import AdminLibraries from './pages/admin/Libraries'
-import AdminUsers from './pages/admin/Users'
-import AdminSettings from './pages/admin/Settings'
-import AdminTasks from './pages/admin/Tasks'
-import AdminHealth from './pages/admin/Health'
-import AdminLogs from './pages/admin/Logs'
-import AdminImport from './pages/admin/Import'
-import AdminPlugins from './pages/admin/Plugins'
-import AdminOverlays from './pages/admin/Overlays'
 import { PasscodeGate } from './components/Passcode'
 import WhoIsWatching from './pages/WhoIsWatching'
 import { profilePickPending } from './profilePick'
@@ -42,6 +22,28 @@ import { profilePickPending } from './profilePick'
 const Player = lazy(() => import('./pages/Player'))
 const LivePlayer = lazy(() => import('./pages/LivePlayer'))
 const MultiView = lazy(() => import('./pages/MultiView'))
+// Pages most visits never open load when they're first opened; Layout shows
+// a placeholder meanwhile.
+const SportsPage = lazy(() => import('./pages/Sports'))
+const ProfilePage = lazy(() => import('./pages/Profile'))
+const AdminStatistics = lazy(() => import('./pages/admin/Statistics'))
+const AdminLiveTV = lazy(() => import('./pages/admin/LiveTV'))
+const LiveGuide = lazy(() => import('./pages/LiveGuide'))
+const RecordingsPage = lazy(() => import('./pages/Recordings'))
+const RequestsPage = lazy(() => import('./pages/Requests'))
+const Account = lazy(() => import('./pages/Account'))
+const LinkDevice = lazy(() => import('./pages/LinkDevice'))
+const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'))
+const AdminLibraries = lazy(() => import('./pages/admin/Libraries'))
+const AdminUsers = lazy(() => import('./pages/admin/Users'))
+const AdminSettings = lazy(() => import('./pages/admin/Settings'))
+const AdminTasks = lazy(() => import('./pages/admin/Tasks'))
+const AdminHealth = lazy(() => import('./pages/admin/Health'))
+const AdminLogs = lazy(() => import('./pages/admin/Logs'))
+const AdminImport = lazy(() => import('./pages/admin/Import'))
+const AdminPlugins = lazy(() => import('./pages/admin/Plugins'))
+const AdminOverlays = lazy(() => import('./pages/admin/Overlays'))
+const DiscoverPage = lazy(() => import('./pages/Discover').then((m) => ({ default: m.DiscoverPage })))
 
 function RequireUser() {
   const { user } = useAuth()

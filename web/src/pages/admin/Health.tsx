@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon'
 import { useApi, useDocumentTitle } from '../../hooks'
 import { formatBytes, timeAgo } from '../../format'
 import type { ServerRelease } from '../../types'
+import { PageSkeleton } from '../../components/Skeleton'
 
 interface Folder {
   label: string
@@ -79,7 +80,7 @@ export default function AdminHealth() {
   const { data, error } = useApi<Health>(`/api/admin/health${refresh ? `?refresh=1&n=${refresh}` : ''}`, 60000)
 
   if (error) return <div className="page"><div className="form-error">{error}</div></div>
-  if (!data) return <div className="page-loading" />
+  if (!data) return <PageSkeleton />
 
   const { update, system } = data
   const offline = data.folders.filter((f) => !f.online)

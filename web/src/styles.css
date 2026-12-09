@@ -1633,3 +1633,35 @@ body:has(.audio-bar) .main { padding-bottom: 96px; }
 .smart-row .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .smart-title { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .smart-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Loading placeholders (components/Skeleton.tsx). They fade in after a beat,
+   so a page that loads quickly never flashes grey. */
+.skel-page { animation: skel-in 0.3s ease 0.15s both; }
+@keyframes skel-in { from { opacity: 0; } to { opacity: 1; } }
+.skel {
+  background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%) 0 0 / 300% 100%;
+  animation: skel-shine 1.6s linear infinite;
+  border-radius: var(--radius);
+}
+@keyframes skel-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.poster-frame.skel { box-shadow: none; }
+.skel-line { height: 12px; border-radius: 6px; }
+.skel-heading { width: 180px; height: 20px; border-radius: 6px; }
+.skel-title { width: min(360px, 70%); height: 34px; border-radius: 8px; }
+.skel-button { width: 150px; height: 44px; border-radius: 999px; margin: 6px 0; }
+.skel-block { height: 220px; margin-bottom: 18px; border-radius: var(--radius-lg); }
+.skel-hero { height: min(62vh, 600px); min-height: 360px; border-radius: 0; }
+.skel-scroller { overflow: hidden; scroll-snap-type: none; pointer-events: none; }
+.skel-detail-info { flex: 1; padding-top: 24px; }
+.skel-detail-info .skel-title { height: 48px; }
+@media (prefers-reduced-motion: reduce) {
+  .skel { animation: none; background: var(--surface); }
+}
+
+/* Error screen (components/ErrorBoundary.tsx). */
+.crash { padding: 24px var(--gutter); }
+.crash-full { min-height: 100vh; }
+.crash h2 { margin: 0; }
+.crash-actions { display: flex; gap: 10px; }
+.crash-details { color: var(--faint); font-size: 13px; max-width: 560px; }
+.crash-details code { display: block; margin-top: 8px; white-space: pre-wrap; word-break: break-word; }

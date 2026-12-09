@@ -22,13 +22,14 @@ import { useApi, useDocumentTitle } from '../hooks'
 import { channelLabel, episodeLabel, fileSummary, formatBytes, formatClock, formatRuntime, languageName, progressFraction } from '../format'
 import { isMediaKind, type ExternalRatings, type Item, type ItemDetail, type MediaFile } from '../types'
 import { MediaItemView } from './MediaItem'
+import { DetailSkeleton } from '../components/Skeleton'
 
 export default function ItemPage() {
   const { id } = useParams()
   const { data, error, reload } = useApi<ItemDetail>(`/api/items/${id}`)
   useDocumentTitle(data?.item.title)
   if (error) return <div className="page"><div className="empty">{error}</div></div>
-  if (!data) return <div className="page-loading" />
+  if (!data) return <DetailSkeleton />
   if (isMediaKind(data.item.kind)) return <MediaItemView key={id} detail={data} reload={reload} />
   return <ItemView key={id} detail={data} reload={reload} />
 }

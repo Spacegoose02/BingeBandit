@@ -115,6 +115,7 @@ func (s *Server) Router(ctx context.Context) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(s.network)
+	r.Use(compress)
 	r.Use(requestLog)
 
 	r.Route("/api", func(r chi.Router) {
