@@ -1,0 +1,6 @@
+# Generated release notes leave out pull requests labelled skip-changelog,
+# such as the "Release line vX.Y.Z" PRs that only move HANDOFF.md.
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
