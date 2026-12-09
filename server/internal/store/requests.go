@@ -151,8 +151,9 @@ const (
 // their watchlist did. When the title was already asked for, uid joins that
 // request, and when they want more of it (seasons, 4K) than it covers it
 // starts over at status, unless status is RequestParent (a kid's ask waits
-// for a parent first).
-func (s *Store) RequestTitle(uid int64, t *TitleRequest, status, source string) (req *TitleRequest, outcome string, err error) {
+// for a parent first). missing says the server doesn't have all t asks for,
+// so a request already marked available starts over too.
+func (s *Store) RequestTitle(uid int64, t *TitleRequest, status, source string, missing bool) (req *TitleRequest, outcome string, err error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, "", err
@@ -183,7 +184,7 @@ func (s *Store) RequestTitle(uid int64, t *TitleRequest, status, source string) 
 		if t.Kind == "show" {
 			merged = mergeSeasons(seasons, want)
 		}
-		more := merged != seasons || (t.FourK && !fourK)
+		more := merged != seasons || (t.FourK && !fourK) || (missing && oldStatus == RequestAvailable)
 		if more && status != RequestParent {
 			// They want more than it covers: it has to be fetched again.
 			reopen := oldStatus == RequestAvailable || oldStatus == RequestSent || oldStatus == RequestDeclined || oldStatus == RequestFailed

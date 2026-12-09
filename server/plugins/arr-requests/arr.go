@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -336,12 +337,41 @@ func (a *arr) fetchMore(ctx context.Context, t *title, seasons []int) error {
 	if len(seasons) == 0 {
 		return a.command(ctx, map[string]any{"name": "SeriesSearch", "seriesId": t.ID})
 	}
+	if err := a.monitorMissing(ctx, t.ID, seasons); err != nil {
+		return err
+	}
 	for _, n := range seasons {
 		if err := a.command(ctx, map[string]any{"name": "SeasonSearch", "seriesId": t.ID, "seasonNumber": n}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// monitorMissing has Sonarr follow the episodes of these seasons that it
+// has no file for. A season it already followed keeps any episode someone
+// unticked, and a season search skips those, so asking for the rest of a
+// partly downloaded season would find nothing.
+func (a *arr) monitorMissing(ctx context.Context, seriesID int64, seasons []int) error {
+	var eps []struct {
+		ID           int64 `json:"id"`
+		SeasonNumber int   `json:"seasonNumber"`
+		Monitored    bool  `json:"monitored"`
+		HasFile      bool  `json:"hasFile"`
+	}
+	if err := a.do(ctx, "GET", "/episode?seriesId="+strconv.FormatInt(seriesID, 10), nil, &eps); err != nil {
+		return err
+	}
+	ids := []int64{}
+	for _, e := range eps {
+		if !e.Monitored && !e.HasFile && slices.Contains(seasons, e.SeasonNumber) {
+			ids = append(ids, e.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	return a.do(ctx, "PUT", "/episode/monitor", map[string]any{"episodeIds": ids, "monitored": true}, nil)
 }
 
 func isTrue(v any) bool { b, _ := v.(bool); return b }
