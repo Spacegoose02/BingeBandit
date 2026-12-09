@@ -2,7 +2,7 @@
 
 Where BingeBandit stands, written so the next person (or AI session) can pick it up cold. Read **Start here** first; everything under **Log** is the history of each piece of work, newest first, with what was and wasn't tested.
 
-_Last updated: 2026-12-09. Latest release v0.61.0, 65 schema migrations._
+_Last updated: 2026-12-09. Latest release v0.62.0, 65 schema migrations._
 
 
 ## Start here
