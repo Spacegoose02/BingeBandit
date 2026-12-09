@@ -2,7 +2,7 @@ import React, { useCallback, useContext, useEffect, useState } from 'react'
 import { ActivityIndicator, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { api, cached, image, writesDone } from '../api'
 import { Button, Center, Focusable, PosterCard } from '../components'
-import { ItemMenuContext, useNav, useScreen } from '../nav'
+import { ItemMenuContext, trailerRoute, useNav, useScreen } from '../nav'
 import { scaled, colors, font, gutter, isPhone, quietPress } from '../theme'
 import type { Credit, Item, ItemDetail, MediaFile, Quality } from '../types'
 import { addDownloads, downloaded, downloadFor, downloadsSupported, estimateBytes, formatBytes, useDownloads } from '../downloads'
@@ -87,6 +87,7 @@ export default function Details({ id }: { id: number }) {
   if (!d) return <Center><ActivityIndicator color={colors.accent} size="large" /></Center>
 
   const it = d.item
+  const trailer = trailerRoute(it, d.trailers)
   if (it.kind === 'album' || it.kind === 'artist' || it.kind === 'track') return <MusicDetails d={d} />
   const playable = it.kind === 'movie' || it.kind === 'episode'
   // Shows and seasons play their next unwatched episode.
@@ -146,9 +147,7 @@ export default function Details({ id }: { id: number }) {
           ) : (
             !d.children?.length && <Text style={st.muted}>Nothing to play here yet.</Text>
           )}
-          {!!d.trailers?.length && (
-            <Button label="Trailer" onPress={() => nav.push({ name: 'trailer', url: d.trailers![0].url, title: it.title })} />
-          )}
+          {trailer && <Button label="Trailer" onPress={() => nav.push(trailer)} />}
           {(it.kind === 'movie' || it.kind === 'show') && (
             <Button
               label={it.onWatchlist ? 'On your watchlist ✓' : 'Add to watchlist'}

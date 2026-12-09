@@ -54,6 +54,7 @@ export interface Item {
   onWatchlist?: boolean
   favorite?: boolean
   credits?: Credit[] // movies and shows, on the details endpoint
+  trailer?: string // movies and shows: a YouTube video key from the metadata
   watch: WatchState
 }
 
@@ -115,7 +116,7 @@ export interface ItemDetail {
   show?: Item
   season?: Item
   upNext?: Item
-  trailers?: { url: string; name: string }[] // movies: trailer files from the movie's folder
+  trailers?: { url: string; name: string }[] // movies: trailer files from the movie's folder (item.trailer is the YouTube one)
   collections?: { collection: Collection; items: Item[] }[] // movies and shows: the collections they're in
   canDownload?: boolean // movies and episodes: the viewer may download them (offline downloads, phones)
   quality?: Quality // the best copy's picture and sound (a show's: its best episode); older servers leave it out

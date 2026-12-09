@@ -90,6 +90,7 @@ sub init()
     m.menuLevel = ""
     m.menuActions = []
     m.trailerFormat = ""
+    m.trailerUrl = ""
     m.playSession = "roku-" + CreateObject("roDeviceInfo").GetRandomUUID()
     m.di = CreateObject("roDeviceInfo")
     ' Watch Together: the room's id ("" when not in one), the newest change
@@ -116,7 +117,17 @@ end sub
 
 sub onParams()
     if m.top.params.trailer <> invalid
-        playTrailer("mp4")
+        yt = getOr(m.top.params.trailer, "youtube", "")
+        if yt <> ""
+            ' A YouTube trailer: the server finds its stream (yt-dlp can take
+            ' a while, and gives up on its own after 90 seconds).
+            m.top.findNode("title").text = getOr(m.top.params.trailer, "title", "")
+            m.top.findNode("subtitle").text = "Trailer"
+            showBusy("Finding the trailer...")
+            api("GET", "/api/discover/videos/" + yt, invalid, "onTrailerStream", { timeout: 100000 })
+        else
+            playTrailer("mp4")
+        end if
         return
     end if
     m.waiting = 2
@@ -347,16 +358,32 @@ sub stopTranscode()
     end if
 end sub
 
-' A movie's trailer file from its folder: played as is, nothing reported.
-' Its container isn't known, so MP4 is tried first, then MKV.
+' Where the server passes on a YouTube trailer: HLS or an MP4 file.
+sub onTrailerStream(event as object)
+    doneTask(event.getRoSGNode())
+    if m.top.closing then return
+    res = event.getData()
+    if not res.ok or type(res.data) <> "roAssociativeArray"
+        showError("The trailer wouldn't play: " + getOr(res, "error", "the server couldn't find it"))
+        return
+    end if
+    m.trailerUrl = res.data.url
+    if getOr(res.data, "type", "") = "m3u8" then playTrailer("hls") else playTrailer("mp4")
+end sub
+
+' A trailer: a movie's file from its folder, or a YouTube one the server
+' passes on. Played as is, nothing reported. A file's container isn't
+' known, so MP4 is tried first, then MKV.
 sub playTrailer(format as string)
     t = m.top.params.trailer
+    url = getOr(t, "url", "")
+    if url = "" then url = m.trailerUrl
     m.mode = "trailer"
     m.trailerFormat = format
     m.top.findNode("title").text = getOr(t, "title", "")
     m.top.findNode("subtitle").text = "Trailer"
     c = CreateObject("roSGNode", "ContentNode")
-    c.url = withToken(absoluteUrl(t.url))
+    c.url = withToken(absoluteUrl(url))
     c.streamFormat = format
     c.title = getOr(t, "title", "")
     c.HttpHeaders = authHeaders()
@@ -444,8 +471,10 @@ sub onState()
         finish()
     else if s = "error"
         m.stallTimer.control = "stop"
-        if m.mode = "trailer" and m.trailerFormat = "mp4"
+        if m.mode = "trailer" and m.trailerFormat = "mp4" and getOr(m.top.params.trailer, "youtube", "") = ""
             playTrailer("mkv")
+        else if m.mode = "trailer"
+            showError("The trailer wouldn't play here.")
         else if m.mode = "direct" or m.mode = "transcode"
             ' Check the server is there before blaming the file: a restart
             ' ends every conversion and cuts direct play's connection.

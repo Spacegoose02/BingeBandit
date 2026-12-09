@@ -11,7 +11,7 @@ export type Route =
   | { name: 'downloads' } // phones: the downloaded titles, also reachable with no connection
   | { name: 'live'; channelId: number }
   | { name: 'trailer'; url: string; title: string }
-  | { name: 'youtube'; id: string; title: string } // a Discover video, played through the server
+  | { name: 'youtube'; id: string; title: string } // a Discover video or a title's YouTube trailer, played through the server
   | { name: 'multiview'; channels: number[] } // Sports Multi-View: up to four channels at once
   | { name: 'cast'; id?: number; start?: number; session?: string } // play on a TV in the house (phones)
   | { name: 'music' } // Now Playing: the music player
@@ -100,3 +100,15 @@ export interface ItemMenuOptions {
 }
 
 export const ItemMenuContext = createContext<(item: import('./types').Item, opts?: ItemMenuOptions) => void>(() => {})
+
+/** Where a title's Trailer button goes: its own trailer file first (movies),
+ *  else its YouTube trailer from the metadata (movies and shows), played
+ *  through the server. Undefined when it has neither. */
+export function trailerRoute(
+  it: { title: string; trailer?: string },
+  files?: { url: string }[],
+): Route | undefined {
+  if (files?.length) return { name: 'trailer', url: files[0].url, title: it.title }
+  if (it.trailer) return { name: 'youtube', id: it.trailer, title: `Trailer · ${it.title}` }
+  return undefined
+}

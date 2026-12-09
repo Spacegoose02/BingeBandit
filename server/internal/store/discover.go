@@ -138,3 +138,11 @@ func (s *Store) HasDiscoverVideo(videoID string) (bool, error) {
 	err := s.db.QueryRow(`SELECT COUNT(*) FROM discover_videos WHERE video_id = ?`, videoID).Scan(&n)
 	return n > 0, err
 }
+
+// HasItemTrailer says whether a YouTube video is the trailer of a title in
+// the library (a movie or a show), from its metadata.
+func (s *Store) HasItemTrailer(videoID string) (bool, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM (SELECT 1 FROM items WHERE trailer = ? AND trailer != '' LIMIT 1)`, videoID).Scan(&n)
+	return n > 0, err
+}

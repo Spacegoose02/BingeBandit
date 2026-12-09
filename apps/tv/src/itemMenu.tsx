@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { DeviceEventEmitter, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TVFocusGuideView, View } from 'react-native'
 import { api, current } from './api'
 import { Button } from './components'
-import { continueChanged, favoritesChanged, ItemMenuContext, useNav, type ItemMenuOptions } from './nav'
+import { continueChanged, favoritesChanged, ItemMenuContext, trailerRoute, useNav, type ItemMenuOptions } from './nav'
 import { colors, font, scaled, quietPress } from './theme'
 import type { Item, ItemDetail } from './types'
 
@@ -54,6 +54,7 @@ function ItemMenu({ item, opts, onClose }: { item: Item; opts: ItemMenuOptions; 
   }, [item.id])
 
   const it = d?.item ?? item
+  const trailer = trailerRoute(it, d?.trailers)
   const playable = it.kind === 'movie' || it.kind === 'episode'
   const target = playable ? it : d?.upNext
   // The same 15 s as Continue Watching on Home and the server.
@@ -118,7 +119,7 @@ function ItemMenu({ item, opts, onClose }: { item: Item; opts: ItemMenuOptions; 
               }
             />
           )}
-          {!!d?.trailers?.length && <Opt label="Watch trailer" onPress={() => go(() => nav.push({ name: 'trailer', url: d.trailers![0].url, title: it.title }))} />}
+          {trailer && <Opt label="Watch trailer" onPress={() => go(() => nav.push(trailer))} />}
           {it.kind === 'movie' && <Opt label="Go to movie" onPress={() => go(() => nav.push({ name: 'details', id: it.id }))} />}
           {(it.showId || d?.show) && <Opt label="Go to show" onPress={() => go(() => nav.push({ name: 'details', id: d?.show?.id ?? it.showId! }))} />}
           {it.kind === 'episode' && d?.season && <Opt label="Go to season" onPress={() => go(() => nav.push({ name: 'details', id: d.season!.id }))} />}

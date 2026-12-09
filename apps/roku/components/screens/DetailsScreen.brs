@@ -153,6 +153,11 @@ sub buildButtons(d as object)
     if type(trailers) = "roArray" and trailers.Count() > 0
         labels.Push("Trailer")
         m.actions.Push({ act: "trailer", url: trailers[0].url })
+    else if getOr(it, "trailer", "") <> ""
+        ' No trailer file (always so for shows): the YouTube trailer from the
+        ' metadata, which the server finds and passes on.
+        labels.Push("Trailer")
+        m.actions.Push({ act: "trailer", youtube: it.trailer })
     end if
     if it.watch <> invalid and isTrue(it.watch.watched)
         labels.Push("Mark unwatched")
@@ -184,7 +189,9 @@ sub onButton()
     if a.act = "play"
         m.top.navigate = { screen: "PlayerScreen", params: { id: a.id, start: a.start } }
     else if a.act = "trailer"
-        m.top.navigate = { screen: "PlayerScreen", params: { trailer: { url: a.url, title: m.detail.item.title } } }
+        t = { title: m.detail.item.title }
+        if a.youtube <> invalid then t.youtube = a.youtube else t.url = a.url
+        m.top.navigate = { screen: "PlayerScreen", params: { trailer: t } }
     else if a.act = "watched" or a.act = "unwatched"
         api("POST", "/api/items/" + id + "/" + a.act, {}, "onChanged")
     else if a.act = "list"
