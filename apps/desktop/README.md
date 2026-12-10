@@ -2,6 +2,10 @@
 
 An Electron app for a living-room PC (an HTPC) or any Windows desktop. It shows the server's own web app full screen and hands videos to [mpv](https://mpv.io), so every file plays as it is: HEVC, AV1, 10-bit, HDR, DTS and TrueHD (passed through to a receiver if you turn that on), and image subtitles. The server never has to convert anything.
 
+| Choosing a server | TV mode | Multi-View |
+|---|---|---|
+| ![Setup screen](../../docs/screenshots/windows-setup.webp) | ![TV mode](../../docs/screenshots/windows-tv-mode.webp) | ![Multi-View](../../docs/screenshots/windows-multiview.webp) |
+
 What it does:
 
 - **Finds the server:** the first start looks for servers on this PC and the home network, or you type the address. Ctrl+Shift+S comes back to that screen later.
