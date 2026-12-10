@@ -18,7 +18,8 @@
 - Posters, backdrops, ratings, cast, trailers and collections from TMDB, with optional TheTVDB, MDBList, IMDb and Rotten Tomatoes scores
 - A Plex-style Home with Continue Watching, pinned libraries and recommendation rows you choose
 - Collections that follow smart rules or TMDB, Trakt, IMDb and MDBList lists, plus Kometa-style poster overlays
-- Watchlist, shared playlists, watch history, Discover and Sports pages
+- Watchlist, shared playlists, smart playlists that fill themselves, watch history, Discover and Sports pages
+- Built-in requests (Overseerr-style) and problem reports, sent to Sonarr, Radarr or Cinemask
 
 **Watching**
 - Plays directly when the device can, otherwise transcodes with FFmpeg, including hardware encoding (NVENC, Quick Sync, VAAPI, AMF, VideoToolbox) and HDR to SDR tone mapping
@@ -50,6 +51,10 @@
 | **Library** | **Season page** |
 | ![Kid profile](docs/screenshots/kids-home.webp) | ![Dashboard](docs/screenshots/admin-dashboard.webp) |
 | **Kid profile** | **Admin dashboard** |
+| ![Requests](docs/screenshots/requests-discover.webp) | ![Sports](docs/screenshots/sports-scores.webp) |
+| **Requests** | **Sports** |
+| ![Smart playlist](docs/screenshots/smart-builder.webp) | ![Windows app in TV mode](docs/screenshots/windows-tv-mode.webp) |
+| **Smart playlists** | **Windows app** |
 
 The screenshots use made-up titles with generated artwork. More are in the [user guide](docs/GUIDE.md).
 

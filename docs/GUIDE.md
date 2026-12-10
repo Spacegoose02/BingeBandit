@@ -2,7 +2,7 @@
 
 This guide walks through BingeBandit from a fresh install to a server the whole household uses: adding your media, watching it, setting up Live TV, giving everyone their own profile, keeping kids to what you've approved, and putting the apps on your TVs.
 
-> The screenshots use made-up sample titles with generated artwork, so your server will look the same but with your own posters.
+> The screenshots use made-up sample titles with generated artwork, so your server will look the same but with your own posters. The Sports screenshots show real leagues and teams with made-up scores.
 
 **Contents**
 
@@ -119,11 +119,19 @@ The **Library** tab can be filtered by genre, decade, rating (6+, 7+ or 8+) and 
 
 ![A movie library](screenshots/library.webp)
 
+**Manage recommendations** (admins) lists the library's rows with three ticks each: **Library Recommended** (this library's front page), **Home** (everyone's Home) and **Friends' Home** (Home for people outside your household). Drag a row to change the order. Collections join the list once they're turned on: add one with **Add a collection…** at the bottom, or tick **Visible on** on the collection's own page. **Reset customization** goes back to the defaults.
+
+![Manage recommendations](screenshots/home-rows.webp)
+
 ### Movie and show pages
 
 A title's page shows its details, ratings, cast (pick someone to see everything else of theirs in your libraries), the file's quality and audio and subtitle tracks, plus buttons to play or resume, mark watched, add to your watchlist or a playlist, and (for admins) edit details and artwork. The thumbs rate it for you (down, up, or two thumbs up for a favourite): a thumbs down leaves it out of your recommendations and the spotlight, and a thumbs up gives you a **Because you liked** row. **More like this** at the bottom lists similar titles you have. **Not interested** on a poster's menu is the same as a thumbs down.
 
 ![A movie page](screenshots/movie.webp)
+
+Picking someone in **Cast & Crew** opens their page: a photo and short biography (from TMDB), **In your libraries** with everything of theirs on the server, and their full **Filmography** split into movies, shows, behind the camera and **Not here**, where you can request what's missing.
+
+![A person's page](screenshots/person.webp)
 
 Shows list their seasons, and each season lists its episodes with a ✓ on the ones you've seen.
 
@@ -136,9 +144,82 @@ Shows list their seasons, and each season lists its episodes with a ✓ on the o
 - **Search** looks across every library you can see.
 - **Watchlist** keeps titles you want to get to. Movies leave it once you finish them.
 - **Playlists** are your own lists, and can be shared with others on the server.
-- **Smart playlists** fill themselves. Under Playlists, **New smart playlist** asks for words (Christmas, santa, xmas… or one click for a holiday's usual words), words to leave out, and the libraries to look in (just Kids TV Shows, or several together). It looks through episode titles, plots and show names, and movie titles, plots and TMDB keywords, and lists every match with the word that found it so you can untick the misses. Unticked titles stay out, titles you add with the + button stay in, and new matching episodes join after each library scan. Pick it as the content of a custom channel for a holiday channel.
-- **Requests** is where you ask for a movie or show the server doesn't have (Overseerr-style, but built in). **Discover** shows rows of titles like the ones you finished lately, what's trending and what's coming soon, leaving out what's already here; or search TMDB. Pick one to ask for it: for a show, tick the seasons you want (the missing ones are ticked for you), and when an admin allows it, ask for the 4K copy too. With more than one movie (or show) library you can see, **Add to** picks which one it lands in (Movies, Kids Movies, Christmas); it starts on the library you were browsing, the one a show is already in, or your biggest. The first pick stands when others add their names. If someone already asked, **Me too** adds your name, which moves it up the list. **Your requests** show where each one is: waiting for approval, searching, downloading with a progress bar and ETA, or ready (you get a notification that opens it). You can also request from other places: a show's page lists the seasons that aren't here yet, movie and show pages have a **Like this, not here yet** row, a person's page shows their other work, a collection shows its missing titles, and finishing the last episode here of a show with a newer season offers that season. With Trakt connected, **Request what I add to my Trakt watchlist** does it for you. Something wrong with a movie or episode (picture, sound, subtitles, the wrong file, or it won't play)? Use **Report a problem** on its page or in the player's options, and on the web tick **the whole of season N** when it's every episode; you'll hear when it's fixed. When the server can't read a file at all, it reports that by itself. With Cinemask Upgrades, reports go to Cinemask, which replaces the bad copies (by itself, with its automatic fixes on) and shows them as **Fixing…** until the new file is in. Admins approve or decline on the same page (sorted newest or **Most wanted**), set **People & limits** (approve someone's requests at once, or limit them per week), handle **Problems** (mark fixed, or **New copy**, which has Sonarr/Radarr or Cinemask replace the file), and see **Never watched**: requested titles none of the people who asked has played. Approved requests go to Sonarr and Radarr through the Sonarr & Radarr plugin, or to [Cinemask](https://github.com/Spacegoose02/cinemask) through Cinemask Upgrades. **Settings → Library** turns requests off for everyone, lets kid profiles request (a grown-up in their household says yes first), allows 4K requests, sets weekly limits for everyone and the Never watched days. On the TV app, Search lists titles the server doesn't have under its results (press one to request it, or to add your name; with more than one library to pick from it asks which), show pages offer the missing seasons (with **Add to** when there's a choice), and the player's options can report a problem; Roku's Search (with the same library menu) and player do the same. Requests need a TMDB key.
+- **Smart playlists** fill themselves from words you choose. See [Smart playlists](#smart-playlists) below.
+- **Requests** is where you ask for a movie or show the server doesn't have. See [Requests and problem reports](#requests-and-problem-reports) below.
 - **Discover** shows new trailers and videos from YouTube playlists and channels an admin picks. On the TV and phone app they play in the app's own player (the server reads them with yt-dlp, which the Docker image includes); if a video won't play that way, the app offers to open it in YouTube. Movie and show pages have a **Trailer** button the same way: a movie's own trailer file plays first, otherwise the trailer TMDB lists, on the web and in the TV, phone and Roku apps.
+
+### Smart playlists
+
+Under **Playlists**, **New smart playlist** asks for words (Christmas, santa, xmas… or one click on **Christmas**, **Halloween**, **Thanksgiving** or **Valentine's Day** for that holiday's usual words), words to leave out, and the libraries to look in (just Kids TV Shows, or several together). End a word with `*` to match anything starting with it (`christmas*` finds Christmastime).
+
+It looks through episode titles, plots and show names, and movie titles, plots and TMDB keywords, and lists every match with the word that found it, so you can untick the misses before you save.
+
+![Building a smart playlist](screenshots/smart-builder.webp)
+
+The playlist then keeps itself up to date: new matching episodes join after each library scan, titles you untick or remove stay out, and titles you add with the + button stay in. **Edit words** on the playlist's page opens the same editor again. Pick a smart playlist as the content of a [custom channel](#7-live-tv-and-recordings) for a holiday channel that runs all season.
+
+![A smart playlist](screenshots/smart-playlist.webp)
+
+### Requests and problem reports
+
+**Requests** is where you ask for a movie or show the server doesn't have (Overseerr-style, but built in). It needs a TMDB key.
+
+**Discover** shows rows of titles like the ones you finished lately, what's trending and what's coming soon, leaving out what's already here, or you can search TMDB. Each poster shows where it stands: a **Request** button, **Waiting for approval**, **Searching**, or **Downloading** with a progress bar.
+
+![Discover on the Requests page](screenshots/requests-discover.webp)
+
+Pick a title to ask for it. For a show, tick the seasons you want (the missing ones are ticked for you, and a partly downloaded season can ask for just its missing episodes); when an admin allows it, ask for the 4K copy too, and add a note for the admin. With more than one movie (or show) library you can see, **Add to** picks which one it lands in (Movies, Kids Movies, Christmas); it starts on the library you were browsing, the one a show is already in, or your biggest. The first pick stands when others add their names. If someone already asked, **Me too** adds your name, which moves it up the list.
+
+![Requesting seasons of a show](screenshots/requests-season.webp)
+
+**Your requests** show where each one is: waiting for approval, searching, downloading with a progress bar and ETA, or ready (you get a notification that opens it).
+
+![Your requests](screenshots/requests-mine.webp)
+
+You can also request from other places: a show's page lists the seasons that aren't here yet, movie and show pages have a **Like this, not here yet** row, a person's page shows their other work, a collection shows its missing titles, and finishing the last episode here of a show with a newer season offers that season. With Trakt connected, **Request what I add to my Trakt watchlist** does it for you.
+
+**Problem reports:** something wrong with a movie or episode (picture, sound, subtitles, the wrong file, or it won't play)? Use **Report a problem** on its page or in the player's options, and on the web tick **the whole of season N** when it's every episode; you'll hear when it's fixed. **Your reports** on the Requests page lists them. When the server can't read a file at all, it reports that by itself. With Cinemask Upgrades, reports go to Cinemask, which replaces the bad copies (by itself, with its automatic fixes on) and shows them as **Fixing…** until the new file is in.
+
+**For admins**, the same page has more tabs:
+
+- **All requests:** approve or decline, sorted newest or **Most wanted**. Approved requests go to Sonarr and Radarr through the Sonarr & Radarr plugin, or to [Cinemask](https://github.com/Spacegoose02/cinemask) through Cinemask Upgrades.
+- **Problems:** mark a report fixed, or **New copy**, which has Sonarr/Radarr or Cinemask replace the file.
+- **People & limits:** approve someone's requests at once, or limit them per week for movies and shows.
+- **Never watched:** requested titles none of the people who asked has played.
+
+| All requests | People & limits |
+|---|---|
+| ![Admin view of requests](screenshots/requests-admin.webp) | ![People and limits](screenshots/requests-people.webp) |
+
+**Settings → Library** turns requests off for everyone, lets kid profiles request (a grown-up in their household says yes first), allows 4K requests, and sets weekly limits for everyone and the Never watched days.
+
+On the TV app, Search lists titles the server doesn't have under its results (press one to request it, or to add your name; with more than one library to pick from it asks which), show pages offer the missing seasons (with **Add to** when there's a choice), and the player's options can report a problem. Roku's Search (with the same library menu) and player do the same.
+
+### Sports
+
+**Sports** shows a day of games from the leagues you follow, with live scores, how each game stands and the Live TV channel it's on. It reads scores from ESPN (or your own CFB Tracker, see [Settings](#settings)).
+
+The page has three tabs:
+
+- **Scores:** pick a day (a few days back to a week ahead), filter by sport or **With a channel**, and scroll the rows: **Live now**, **Your teams**, then a row per league. The game you point at sits up top with its line score and leaders.
+- **My teams:** follow teams by league. Their games get their own row, and you can get an alert when one starts and when it ends.
+- **Channels:** your sports channels from Live TV.
+
+![The Sports page](screenshots/sports-scores.webp)
+
+Picking a game opens its box score, stats, leaders and standings, with **Follow**, **Watch** (opens the channel it's on) and **Show the score**.
+
+![A game's details](screenshots/sports-game.webp)
+
+The gear has **spoiler-free** (scores stay hidden until you ask), the score bug, your teams, and **Sports rows**, where each profile turns leagues on or off and puts them in its own order. The TV app's Sports Hub has the same gear.
+
+![Sports rows](screenshots/sports-rows.webp)
+
+**Multi-View** plays up to four Live TV channels at once, with the sound on the one you pick. Start it from **+ Multi-View** on a game or the **Multi-View** button. Pick 1 to 4 screens, use **Next game of my teams**, and save layouts to come back to. It's on the web, in the Windows app and on Android TV (not on Roku, which plays one video at a time).
+
+![Multi-View](screenshots/windows-multiview.webp)
+
+For games to land on your own local station, set up **Server → Live TV → Networks** (see [Live TV](#7-live-tv-and-recordings)). Admins can take leagues out of Sports for everyone under **Server → Settings → Sports data**.
 
 ## 5. Watch
 
@@ -154,9 +235,17 @@ The web player plays a file directly when your browser can, and otherwise conver
 - set a **sleep timer** (Options → Sleep timer): pause after 15 to 90 minutes, or at the end of the episode instead of starting the next one,
 - (admins) **make subtitles from the sound** for a file that has none, in Find subtitles online: [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on the server listens to it and writes them, in the language spoken or in English. It takes a few minutes and needs whisper.cpp installed on the server (see Settings → Scrub previews and subtitles),
 - carry on to the next episode automatically,
-- start **Watch Together** to watch in sync with someone else on the server.
+- start **Watch Together** to watch in sync with someone else on the server (see below).
 
 Your position is saved as you go, so you can stop on one device and resume on another.
+
+### Watch Together
+
+Watch Together keeps everyone in a party on the same moment. In the web player, the people button (Watch together in the player's options on the TV and Roku apps) starts a party, invites people, copies a link to send to anyone else on the server, and leaves. Invitations pop up on the other person's TV, phone or browser (and as a [push notification](#browsers-and-phones) when they're on), with **Join** and **Not now**.
+
+Anyone in the party can play, pause and skip, and everyone else follows, with a message saying who did what ("Sam paused"). Someone who drifts more than a few seconds off jumps back in step. It works across the web, the Android TV app, Roku and the Windows app, so one person can watch on a TV and another in a browser.
+
+<p align="center"><img src="screenshots/roku-together-invite.webp" alt="A Watch Together invitation on a Roku" width="720"></p>
 
 Your playback defaults (audio and subtitle language, when to show subtitles, subtitle size) are on your **Account** page under **Playback**.
 
@@ -202,6 +291,8 @@ Other things on the Live TV page:
 - **Kids** picks which channels kid profiles can watch (see [Kid mode](#9-kid-mode)).
 - **Networks** ties TV networks to your channels (CBS → your local CBS station, NBC → your NBC), so the Sports page, the score bug and game alerts send each game to your own station rather than another city's. Networks you haven't listed are still found by the guide's titles. Stat Scraps (CFB Tracker) uses the same list for its **Watch on BingeBandit** links, which open the game's channel here.
 - **Activity** shows who's watching and how each stream is doing.
+
+![Live TV networks](screenshots/admin-networks.webp)
 - **Use these channels in other apps** gives you M3U and XMLTV addresses for other players, and a tuner address for Plex's Live TV.
 
 ### Recording
@@ -265,6 +356,8 @@ The web app works on phones and tablets too, with tabs along the bottom.
 
 **Push notifications** bring your notifications to your phone or computer when BingeBandit is closed: a request that's ready, your team's game starting, an invitation to watch together, and anything else under the bell. Turn them on under **Account → Push notifications** in each browser you want them in, pick what each device gets, and press **Send a test**. Browsers only allow this on an `https://` address, so open BingeBandit through its public address (a reverse proxy with a certificate) rather than `http://192.168…`. On an iPhone or iPad, add BingeBandit to the Home Screen first (Share → Add to Home Screen) and turn them on from there. Signing out of a browser turns its notifications off. The Windows, TV and Roku apps don't get push notifications; their alerts still show while they're open.
 
+<p align="center"><img src="screenshots/push.webp" alt="Push notifications on the Account page" width="560"></p>
+
 ### Android TV, Google TV, Fire TV and Android phones
 
 The BingeBandit app runs on Android TV, Google TV, Fire TV and Android phones. On a TV, install the free **Downloader** app and enter your server's address followed by `/tv` (for example `192.168.1.10:8484/tv`): that installs the app already pointed at your server. The APK is also on the [latest release](https://github.com/Spacegoose02/BingeBandit/releases/latest) as `BingeBandit-TV-<version>.apk`. The app updates itself after that. To set up someone else's TV, see [TV-SETUP.md](TV-SETUP.md), which includes a printable sheet you can send them. See [apps/tv/README.md](../apps/tv/README.md) for what it can do. On Google TV and Android TV, what you're partway through also shows in the TV's own **Continue watching** row (Play Next), and picking it there opens the player where you left off. Music libraries are in the app too: albums and artists, with Now Playing, and music keeps playing while you browse (the remote's Play/Pause key pauses it).
@@ -287,7 +380,19 @@ Samsung and LG TVs get a small app that opens your server's web app in TV mode, 
 
 ### Roku
 
-There's an early Roku channel that has to be sideloaded with the Roku in developer mode. See [apps/roku/README.md](../apps/roku/README.md).
+There's an early Roku channel that has to be sideloaded with the Roku in developer mode. It has Home, libraries, Live TV, the Sports Hub, Watch Together and requests. See [apps/roku/README.md](../apps/roku/README.md).
+
+| Sports Hub | Settings |
+|---|---|
+| ![The Roku Sports Hub](screenshots/roku-sports.webp) | ![Roku settings](screenshots/roku-settings.webp) |
+
+### Windows
+
+The Windows app is for a living-room PC. It shows your server in TV mode (arrows, OK and Back, like a TV remote) and plays every file in mpv, so HEVC, AV1, HDR, DTS and TrueHD play as they are with no converting. On first start it finds servers on the PC and the home network, or takes an address. It has Live TV, Watch Together and Multi-View, and updates itself. Get it from the [latest release](https://github.com/Spacegoose02/BingeBandit/releases/latest); see [apps/desktop/README.md](../apps/desktop/README.md) for the keys.
+
+| Choosing a server | TV mode |
+|---|---|
+| ![Windows app setup](screenshots/windows-setup.webp) | ![Windows app in TV mode](screenshots/windows-tv-mode.webp) |
 
 ### Signing in a TV
 
@@ -328,6 +433,8 @@ The main sections under **Server → Settings**:
 - **Network:** your public URL, trusted reverse proxies, and extra networks that count as home. Here you can also limit streaming away from home: how many streams each account (with its profiles, live TV included) may watch at once from outside, and a quality limit that converts bigger videos down for those viewers. Admin accounts have no stream limit, and live TV isn't quality-limited. **Remote access without port forwarding** reaches the server from outside with no router changes: a Cloudflare quick tunnel (no account; an `https://…trycloudflare.com` address that changes when the server restarts), a named Cloudflare tunnel on your own domain (paste the tunnel's token from the Cloudflare dashboard), or Tailscale Funnel (on a machine signed in to Tailscale). BingeBandit downloads `cloudflared` itself when it isn't installed. Visitors through a tunnel always count as away from home.
 - **Metadata:** TMDB, TheTVDB, MDBList and the ratings provider.
 - **Sports data:** the address (and key) of a CFB Tracker, if you run one. The Sports pages then read scores, schedules and box scores through it, so ESPN is asked once for both apps. If the tracker doesn't answer, the server reads ESPN directly for a minute and tries the tracker again. The same key lets the tracker (Stat Scraps) ask which of your channels shows a network, so its game pages offer **Watch on BingeBandit** straight to that channel (set `BINGEBANDIT_URL` on the tracker). It uses the channels under **Live TV → Networks** first, then a channel named for the network ("US: ESPN 2 HD" for ESPN2). The tracker only learns channel names and numbers; opening the link still asks for a BingeBandit sign-in. Below it, **Leagues in the Sports section** takes leagues out of Sports for everyone (their rows, scores and team picks); each profile can still turn off or reorder the rest with **Sports rows** in the Sports page's gear (the TV's Sports Hub gear has the same).
+
+  <img src="screenshots/sports-admin.webp" alt="Sports data settings" width="480">
 - **Trakt** and **Webhooks:** sync watch history with Trakt, and notify other services (Home Assistant, Discord bots, n8n) when things happen.
 
 ### Server health and admin alerts

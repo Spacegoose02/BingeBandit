@@ -4,6 +4,10 @@ A Roku channel written in BrightScript and SceneGraph, Roku's own app framework.
 
 **Status:** never tried on a real Roku. It has been checked with the BrighterScript compiler and run in the [brs-engine](https://github.com/lvcabral/brs-engine) simulator against a local server (sign-in, Who's watching? with PINs, Home, libraries, show and season pages, search, resume position, the Live TV guide and its options, Live TV join, flip and leave, the player's Options and drawn subtitles, the Sports Hub against a fake ESPN, and Watch Together with a second account driving the room over the API). The simulator can't play video, so playback itself is untested.
 
+| Sports Hub | A game | Watch Together invite |
+|---|---|---|
+| ![Sports Hub](../../docs/screenshots/roku-sports.webp) | ![Game details](../../docs/screenshots/roku-game.webp) | ![Watch Together invitation](../../docs/screenshots/roku-together-invite.webp) |
+
 ## What it does
 
 - **Finding the server:** scans the Roku's home network on port 8484, or you type an address (a bare name like `tv.example.com` tries https first, an IP tries :8484).
