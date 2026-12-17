@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageProps, type PressableProps, type ViewStyle } from 'react-native'
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TVFocusGuideView, View, type ImageProps, type PressableProps, type StyleProp, type ViewStyle } from 'react-native'
 import { image } from './api'
 import { FocusMemoryContext, ItemMenuContext } from './nav'
 import { scaled, colors, font, gutter, isPhone, quietPress } from './theme'
@@ -204,18 +204,20 @@ export function ItemRow({ title, items, renderItem, onSeeAll }: {
   return (
     <View style={s.row}>
       <Text style={s.rowTitle}>{title}</Text>
-      <FlatList
-        horizontal
-        data={items}
-        keyExtractor={(it) => String(it.id)}
-        renderItem={({ item, index }) => renderItem(item, index)}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={s.rowBody}
-        initialNumToRender={8}
-        maxToRenderPerBatch={6}
-        windowSize={5}
-        ListFooterComponent={onSeeAll && items.length > 0 ? <SeeAllCard onPress={onSeeAll} /> : null}
-      />
+      <RowTrap>
+        <FlatList
+          horizontal
+          data={items}
+          keyExtractor={(it) => String(it.id)}
+          renderItem={({ item, index }) => renderItem(item, index)}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.rowBody}
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          ListFooterComponent={onSeeAll && items.length > 0 ? <SeeAllCard onPress={onSeeAll} /> : null}
+        />
+      </RowTrap>
     </View>
   )
 }
@@ -233,10 +235,27 @@ export function Row({ title, children }: { title: string; children: React.ReactN
   return (
     <View style={s.row}>
       <Text style={s.rowTitle}>{title}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rowBody}>
+      <RowScroll contentContainerStyle={s.rowBody}>{children}</RowScroll>
+    </View>
+  )
+}
+
+/**
+ * Keeps Right inside a row: at its last card focus stays put, instead of
+ * Android's focus search dropping to a card further right in the row below.
+ */
+export function RowTrap({ children }: { children: React.ReactNode }) {
+  return <TVFocusGuideView trapFocusRight>{children}</TVFocusGuideView>
+}
+
+/** A sideways-scrolling row of cards that Right can't leave at its end. */
+export function RowScroll({ children, contentContainerStyle }: { children: React.ReactNode; contentContainerStyle?: StyleProp<ViewStyle> }) {
+  return (
+    <RowTrap>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={contentContainerStyle}>
         {children}
       </ScrollView>
-    </View>
+    </RowTrap>
   )
 }
 

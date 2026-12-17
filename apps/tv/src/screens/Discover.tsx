@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { api, cached } from '../api'
-import { Center, Focusable } from '../components'
+import { Center, Focusable, RowScroll } from '../components'
 import { useNav } from '../nav'
 import { scaled, colors, font, gutter, isPhone } from '../theme'
 
@@ -60,7 +60,7 @@ export default function Discover() {
       {rows.map((r, ri) => (
         <View key={r.id} style={st.section}>
           <Text style={st.sectionTitle}>{r.name}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.row}>
+          <RowScroll contentContainerStyle={st.row}>
             {r.videos.map((v, i) => (
               <Focusable key={v.id} onPress={() => open(v)} onFocus={() => prepare(v)} hasTVPreferredFocus={ri === 0 && i === 0} style={st.card}>
                 <Image source={{ uri: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg` }} style={st.thumb} resizeMethod="resize" />
@@ -68,7 +68,7 @@ export default function Discover() {
                 <Text style={st.small}>{ago(v.publishedAt)}</Text>
               </Focusable>
             ))}
-          </ScrollView>
+          </RowScroll>
         </View>
       ))}
     </ScrollView>

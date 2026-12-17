@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, 
 import { api } from '../api'
 import { refreshGameLights } from '../hue'
 import { fetchGameLightsSetup, saveGameLights, type GameLightsSetup } from '../lights'
-import { Button, Center, Focusable } from '../components'
+import { Button, Center, Focusable, RowTrap } from '../components'
 import { backInterceptor, useNav, useScreen } from '../nav'
 import { refreshScoreBug } from '../scorebug'
 import { scaled, colors, font, gutter, isPhone } from '../theme'
@@ -222,15 +222,17 @@ export default function Sports() {
         <Text style={st.sectionTitle}>{title}</Text>
         {!!sub && <Text style={st.sectionSub}>{sub}</Text>}
       </View>
-      <FlatList
-        horizontal
-        data={games}
-        keyExtractor={(g) => g.id}
-        renderItem={({ item, index }) => card(item, index, first)}
-        initialNumToRender={5}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={st.row}
-      />
+      <RowTrap>
+        <FlatList
+          horizontal
+          data={games}
+          keyExtractor={(g) => g.id}
+          renderItem={({ item, index }) => card(item, index, first)}
+          initialNumToRender={5}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={st.row}
+        />
+      </RowTrap>
     </View>
   )
 

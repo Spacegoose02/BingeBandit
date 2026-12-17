@@ -1,7 +1,7 @@
 import React, { useCallback, useContext, useEffect, useState } from 'react'
 import { ActivityIndicator, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { api, cached, image, writesDone } from '../api'
-import { Button, Center, Focusable, PosterCard } from '../components'
+import { Button, Center, Focusable, PosterCard, RowScroll } from '../components'
 import { ItemMenuContext, trailerRoute, useNav, useScreen } from '../nav'
 import { scaled, colors, font, gutter, isPhone, quietPress } from '../theme'
 import type { Credit, Item, ItemDetail, MediaFile, Quality } from '../types'
@@ -180,11 +180,11 @@ export default function Details({ id }: { id: number }) {
         {it.kind === 'show' && !!d.children?.length && (
           <>
             <Text style={st.section}>Seasons</Text>
-            <ScrollView horizontal contentContainerStyle={st.hlist}>
+            <RowScroll contentContainerStyle={st.hlist}>
               {d.children.map((c) => (
                 <PosterCard key={c.id} item={c} onPress={() => nav.push({ name: 'details', id: c.id })} preferFocus={!target && c === d.children![0]} />
               ))}
-            </ScrollView>
+            </RowScroll>
           </>
         )}
         {it.kind === 'season' && !!d.children?.length && (
@@ -214,11 +214,11 @@ export default function Details({ id }: { id: number }) {
         {cast.length > 0 && (
           <>
             <Text style={st.section}>Cast</Text>
-            <ScrollView horizontal contentContainerStyle={st.hlist}>
+            <RowScroll contentContainerStyle={st.hlist}>
               {cast.map((c, i) => (
                 <PersonCard key={`${c.name}-${i}`} person={c} />
               ))}
-            </ScrollView>
+            </RowScroll>
           </>
         )}
         {d.collections?.map(({ collection, items }) => (
@@ -227,11 +227,11 @@ export default function Details({ id }: { id: number }) {
             <Focusable onPress={() => nav.push({ name: 'collection', id: collection.id })} style={st.sectionLink}>
               <Text style={[st.section, st.sectionLinkText]}>{collection.name} ›</Text>
             </Focusable>
-            <ScrollView horizontal contentContainerStyle={st.hlist}>
+            <RowScroll contentContainerStyle={st.hlist}>
               {items.map((m) => (
                 <PosterCard key={m.id} item={m} onPress={() => nav.push({ name: 'details', id: m.id })} />
               ))}
-            </ScrollView>
+            </RowScroll>
           </React.Fragment>
         ))}
         {(it.kind === 'movie' || it.kind === 'show') && <MoreLikeThis id={it.id} />}
@@ -267,11 +267,11 @@ function MoreLikeThis({ id }: { id: number }) {
   return (
     <>
       <Text style={st.section}>More like this</Text>
-      <ScrollView horizontal contentContainerStyle={st.hlist}>
+      <RowScroll contentContainerStyle={st.hlist}>
         {items.map((m) => (
           <PosterCard key={m.id} item={m} onPress={() => nav.push({ name: 'details', id: m.id })} />
         ))}
-      </ScrollView>
+      </RowScroll>
     </>
   )
 }
