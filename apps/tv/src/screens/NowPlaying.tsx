@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { api, image } from '../api'
-import { Button, Center, Focusable, PosterCard } from '../components'
+import { Button, Center, Focusable, PosterCard, RowTrap } from '../components'
 import { useNav } from '../nav'
 import { playTracks, seekMusic, skipTrack, stopMusic, toggleMusic, useMusic } from '../music'
 import { colors, font, gutter, isPhone, quietPress, scaled } from '../theme'
@@ -124,12 +124,14 @@ export function MusicDetails({ d }: { d: ItemDetail }) {
             {albums.length > 0 && (
               <>
                 <Text style={st.section}>Albums</Text>
-                <FlatList
-                  horizontal
-                  data={albums}
-                  keyExtractor={(a) => String(a.id)}
-                  renderItem={({ item: a }) => <PosterCard item={a} onPress={() => nav.push({ name: 'details', id: a.id })} />}
-                />
+                <RowTrap>
+                  <FlatList
+                    horizontal
+                    data={albums}
+                    keyExtractor={(a) => String(a.id)}
+                    renderItem={({ item: a }) => <PosterCard item={a} onPress={() => nav.push({ name: 'details', id: a.id })} />}
+                  />
+                </RowTrap>
               </>
             )}
             <Text style={st.section}>Tracks</Text>
