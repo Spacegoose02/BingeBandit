@@ -56,19 +56,22 @@ type MediaFile struct {
 	AudioChannels int      `json:"audioChannels"`
 	Streams       []Stream `json:"streams"`
 	ProbedAt      int64    `json:"-"`
+	// TheaterCopy: the file name says it was recorded in a cinema (CAM, TS,
+	// TELESYNC, TC...). Set from the path when the file is stored.
+	TheaterCopy bool `json:"theaterCopy,omitempty"`
 	// Tags are the file's own tags (artist, album, track...) from the last
 	// probe. Not stored: music and audiobook scans read them as they probe.
 	Tags map[string]string `json:"-"`
 }
 
 const fileCols = `id, item_id, path, size, mtime, container, duration, bitrate, video_codec, width, height, bit_depth, hdr,
-	audio_codec, audio_channels, streams, probed_at`
+	audio_codec, audio_channels, streams, probed_at, theater`
 
 func scanFile(r interface{ Scan(...any) error }) (*MediaFile, error) {
 	var f MediaFile
 	var streams string
 	err := r.Scan(&f.ID, &f.ItemID, &f.Path, &f.Size, &f.MTime, &f.Container, &f.Duration, &f.Bitrate, &f.VideoCodec,
-		&f.Width, &f.Height, &f.BitDepth, &f.HDR, &f.AudioCodec, &f.AudioChannels, &streams, &f.ProbedAt)
+		&f.Width, &f.Height, &f.BitDepth, &f.HDR, &f.AudioCodec, &f.AudioChannels, &streams, &f.ProbedAt, &f.TheaterCopy)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -95,7 +98,7 @@ func (s *Store) FileByPath(path string) (*MediaFile, error) {
 const itemFiles = `(item_id = ?1 OR id IN (SELECT file_id FROM media_file_episodes WHERE item_id = ?1))`
 
 func (s *Store) FilesForItem(itemID int64) ([]*MediaFile, error) {
-	rows, err := s.db.Query(`SELECT `+fileCols+` FROM media_files WHERE `+itemFiles+` ORDER BY height DESC, size DESC`, itemID)
+	rows, err := s.db.Query(`SELECT `+fileCols+` FROM media_files WHERE `+itemFiles+` ORDER BY theater, height DESC, size DESC`, itemID)
 	if err != nil {
 		return nil, err
 	}
@@ -139,15 +142,15 @@ func (s *Store) UpsertFile(f *MediaFile, gen int64) error {
 		return err
 	}
 	_, err = tx.Exec(`INSERT INTO media_files (item_id, path, size, mtime, container, duration, bitrate, video_codec, width, height,
-			bit_depth, hdr, audio_codec, audio_channels, streams, probed_at, scan_gen)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			bit_depth, hdr, audio_codec, audio_channels, streams, probed_at, scan_gen, theater)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (path) DO UPDATE SET item_id = excluded.item_id, size = excluded.size, mtime = excluded.mtime,
 			container = excluded.container, duration = excluded.duration, bitrate = excluded.bitrate,
 			video_codec = excluded.video_codec, width = excluded.width, height = excluded.height, bit_depth = excluded.bit_depth,
 			hdr = excluded.hdr, audio_codec = excluded.audio_codec, audio_channels = excluded.audio_channels,
-			streams = excluded.streams, probed_at = excluded.probed_at, scan_gen = excluded.scan_gen`,
+			streams = excluded.streams, probed_at = excluded.probed_at, scan_gen = excluded.scan_gen, theater = excluded.theater`,
 		f.ItemID, f.Path, f.Size, f.MTime, f.Container, f.Duration, f.Bitrate, f.VideoCodec, f.Width, f.Height,
-		f.BitDepth, boolInt(f.HDR), f.AudioCodec, f.AudioChannels, string(streams), f.ProbedAt, gen)
+		f.BitDepth, boolInt(f.HDR), f.AudioCodec, f.AudioChannels, string(streams), f.ProbedAt, gen, boolInt(TheaterCopy(f.Path)))
 	if err != nil {
 		return err
 	}
@@ -311,6 +314,8 @@ type FileSummary struct {
 	BitDepth   int     `json:"bitDepth"`
 	HDR        bool    `json:"hdr"`
 	AudioCodec string  `json:"audioCodec"`
+	// TheaterCopy: the file name says cam, telesync or telecine.
+	TheaterCopy bool `json:"theaterCopy,omitempty"`
 }
 
 // FileSummaries pages through every movie and episode file, by file id.
@@ -323,7 +328,7 @@ func (s *Store) FileSummaries(offset, limit int) ([]FileSummary, int, error) {
 	}
 	rows, err := s.db.Query(`SELECT f.id, i.id, i.library_id, i.kind, i.title, i.year, i.tmdb_id,
 		COALESCE(i.show_id, 0), COALESCE(sh.title, ''), COALESCE(sh.tmdb_id, 0), i.season_number, i.episode_number,
-		f.path, f.size, f.duration, f.bitrate, f.video_codec, f.width, f.height, f.bit_depth, f.hdr, f.audio_codec`+from+`
+		f.path, f.size, f.duration, f.bitrate, f.video_codec, f.width, f.height, f.bit_depth, f.hdr, f.audio_codec, f.theater`+from+`
 		ORDER BY f.id LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, 0, err
@@ -335,7 +340,7 @@ func (s *Store) FileSummaries(offset, limit int) ([]FileSummary, int, error) {
 		var season, episode sql.NullInt64
 		if err := rows.Scan(&f.FileID, &f.ItemID, &f.LibraryID, &f.Kind, &f.Title, &f.Year, &f.TMDBID,
 			&f.ShowID, &f.ShowTitle, &f.ShowTMDBID, &season, &episode,
-			&f.Path, &f.Size, &f.Duration, &f.Bitrate, &f.VideoCodec, &f.Width, &f.Height, &f.BitDepth, &f.HDR, &f.AudioCodec); err != nil {
+			&f.Path, &f.Size, &f.Duration, &f.Bitrate, &f.VideoCodec, &f.Width, &f.Height, &f.BitDepth, &f.HDR, &f.AudioCodec, &f.TheaterCopy); err != nil {
 			return nil, 0, err
 		}
 		if season.Valid {

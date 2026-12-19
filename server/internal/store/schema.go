@@ -1126,4 +1126,10 @@ CREATE INDEX problem_reports_item ON problem_reports(item_id);
 	`
 ALTER TABLE api_keys ADD COLUMN limited INTEGER NOT NULL DEFAULT 0;
 `,
+	// Theater copies (cams, telesyncs) Cinemask grabs before a film is
+	// out: flagged from the file name so the apps can say so. Existing
+	// files are flagged by backfillTheater after this runs.
+	`
+ALTER TABLE media_files ADD COLUMN theater INTEGER NOT NULL DEFAULT 0;
+`,
 }

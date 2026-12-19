@@ -178,6 +178,8 @@ Pick a title to ask for it. For a show, tick the seasons you want (the missing o
 
 You can also request from other places: a show's page lists the seasons that aren't here yet, movie and show pages have a **Like this, not here yet** row, a person's page shows their other work, a collection shows its missing titles, and finishing the last episode here of a show with a newer season offers that season. With Trakt connected, **Request what I add to my Trakt watchlist** does it for you.
 
+**Theater copies:** a movie whose only file is a cam, telesync or telecine (the file or folder name says CAM, HDCAM, TS, HDTS, TELESYNC, TC, TELECINE or PDVD after the year, as Cinemask and Radarr name them) is marked **Theater copy** on its poster and page, in every app, so nobody presses play expecting a proper copy. The mark goes away by itself when a proper release replaces it; with both on disk, the proper one plays first. Cinemask Upgrades lists theater copies as worth upgrading.
+
 **Problem reports:** something wrong with a movie or episode (picture, sound, subtitles, the wrong file, or it won't play)? Use **Report a problem** on its page or in the player's options, and on the web tick **the whole of season N** when it's every episode; you'll hear when it's fixed. **Your reports** on the Requests page lists them. When the server can't read a file at all, it reports that by itself. With Cinemask Upgrades, reports go to Cinemask, which replaces the bad copies (by itself, with its automatic fixes on) and shows them as **Fixing…** until the new file is in.
 
 **For admins**, the same page has more tabs:

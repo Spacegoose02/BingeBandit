@@ -122,3 +122,7 @@ export function guideEpisode(ep: string): string {
   if (!m) return ep.trim()
   return [m[1] ? `S${Number(m[1]) + 1}` : '', m[2] ? `E${Number(m[2]) + 1}` : ''].filter(Boolean).join(' ')
 }
+
+/** Said wherever a theater copy is marked. */
+export const THEATER_NOTE =
+  'Recorded in a cinema (a cam or telesync), so the picture and sound are rough. It will be replaced when a proper release comes out.'

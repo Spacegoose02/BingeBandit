@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { img } from '../api'
-import { formatRuntime } from '../format'
+import { formatRuntime, THEATER_NOTE } from '../format'
 import type { Item } from '../types'
 import { Icon } from './Icon'
 
@@ -16,6 +16,9 @@ export function MetaLine({ item }: { item: Item }) {
       {parts.join(' · ')}
       {item.contentRating && <span className="rating-pill">{item.contentRating}</span>}
       {item.edition && <span className="rating-pill">{item.edition}</span>}
+      {item.theaterCopy && (
+        <span className="rating-pill theater-pill" title={THEATER_NOTE}>Theater copy</span>
+      )}
       {!!item.rating && (
         <span className="score">
           <Icon name="star" fill size={14} /> {item.rating.toFixed(1)}

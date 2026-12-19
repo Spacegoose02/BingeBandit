@@ -53,6 +53,8 @@ export interface Item {
   unwatchedCount?: number
   onWatchlist?: boolean
   favorite?: boolean
+  /** Every file is a cam, telesync or telecine recorded in a cinema. */
+  theaterCopy?: boolean
   credits?: Credit[] // movies and shows, on the details endpoint
   trailer?: string // movies and shows: a YouTube video key from the metadata
   watch: WatchState

@@ -76,8 +76,15 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
+	if version < theaterMigration && len(migrations) >= theaterMigration {
+		return s.backfillTheater()
+	}
 	return nil
 }
+
+// theaterMigration added media_files.theater, which existing files get
+// from backfillTheater.
+const theaterMigration = 66
 
 func now() int64 { return time.Now().Unix() }
 

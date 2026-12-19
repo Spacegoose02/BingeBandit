@@ -2,7 +2,7 @@
 
 Where BingeBandit stands, written so the next person (or AI session) can pick it up cold. Read **Start here** first; everything under **Log** is the history of each piece of work, newest first, with what was and wasn't tested.
 
-_Last updated: 2026-12-17. Latest release v0.62.1, 65 schema migrations._
+_Last updated: 2026-12-19. Latest release v0.62.1, 66 schema migrations._
 
 
 ## Start here
@@ -69,6 +69,16 @@ Most outside services and all hardware were only tested against fakes. These are
 Add a dated `##` section at the top of the log (right under `# Log`, not above **Start here**) for each piece of work: what changed (with file and function names), the migration number if any, and what was and wasn't tested. Update **Open work** and **Never tried for real** when they change, and the date and release line above.
 
 # Log
+
+## Mark theater copies (cams, telesyncs) from Cinemask (2026-12-19, migration 66)
+
+Michael asked for movies that come in as a theater copy (CAM, TS) to say so, so people know before they watch.
+
+- **Migration 66** adds `media_files.theater`. `UpsertFile` sets it from `store.TheaterCopy(path)` (`store/theater.go`): CAM, CAMRip, HDCAM, HQCAM, TS, HDTS/HD-TS, TELESYNC, PDVD/PreDVDRip, TC, HDTC, TELECINE in the file name, or the folder's when the name has none, and only after the last year, so films called "Cam" or "TS" and the `.ts` extension don't count. Screeners (DVDSCR) don't count. Files already in the library are flagged once by `backfillTheater`, run from `migrate` when it applies migration 66.
+- Items get `theaterCopy` (movies whose every file is flagged, a subquery in `itemSelect`), files and the plugin API's `/files` get `theaterCopy` too. `FilesForItem` puts theater copies last, so a proper copy plays first when both are there.
+- **Web:** a "Theater copy" tag on posters, a pill and a warning line on the title page, and on the file chips and version picker. **TV app:** a tag on posters and a warning line on Details. **Roku:** the warning opens the overview on Details.
+- **Cinemask Upgrades:** a theater copy is listed as worth upgrading ("theater copy") and never counts as the better of two copies.
+- **Tested:** `TestTheaterCopyNames`, `TestItemTheaterCopy`, `TestBackfillTheater`, the plugin's `TestFind` additions, `go vet ./... && go test ./...`, web and TV typecheck, web build, and a local server with a `Sinners.2025.1080p.HDTS.x264-GRP.mkv` and a WEBDL file checked in Playwright (screenshots in the project's `theater-copy/`). **Not tried:** the TV app on a device, Roku, real Cinemask file names (if Cinemask renames files without the quality, nothing gets flagged).
 
 ## Web app: compression, smaller first load, crash screen, loading placeholders (2026-12-08, no migration)
 

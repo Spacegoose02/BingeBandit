@@ -129,6 +129,11 @@ export default function Details({ id }: { id: number }) {
             ))}
           </View>
         )}
+        {it.theaterCopy && (
+          <Text style={st.theater}>
+            Theater copy: recorded in a cinema, so the picture and sound are rough. It will be replaced when a proper release comes out.
+          </Text>
+        )}
         {!!it.tagline && <Text style={st.tagline}>{it.tagline}</Text>}
         {!!it.overview && <Text style={st.overview} numberOfLines={5}>{it.overview}</Text>}
         <View style={st.buttons}>
@@ -357,6 +362,7 @@ const st = StyleSheet.create(scaled({
   badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
   badge: { borderWidth: 2, borderColor: colors.muted, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 3, marginRight: 12, marginBottom: 6 },
   badgeText: { color: colors.text, fontSize: font.small, fontWeight: '800', letterSpacing: 1 },
+  theater: { color: colors.warn, fontSize: font.body, fontWeight: '700', marginTop: 14, maxWidth: 1400 },
   tagline: { color: colors.text, fontSize: font.body, fontStyle: 'italic', marginTop: 14, opacity: 0.85 },
   overview: { color: colors.text, fontSize: font.body, lineHeight: 40, marginTop: 16, maxWidth: 1500, opacity: 0.9 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 30, marginBottom: 20 },

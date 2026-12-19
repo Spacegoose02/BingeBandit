@@ -74,6 +74,9 @@ type Item struct {
 	ShowBackdrop   string     `json:"showBackdrop,omitempty"`
 	OnWatchlist    bool       `json:"onWatchlist,omitempty"`
 	Favorite       bool       `json:"favorite,omitempty"`
+	// TheaterCopy: every file of this movie is a cam, telesync or telecine
+	// recorded in a cinema (TheaterCopy), so the apps warn before playing.
+	TheaterCopy bool `json:"theaterCopy,omitempty"`
 
 	MatchKey   string `json:"-"`
 	MetadataAt int64  `json:"-"`
@@ -114,7 +117,9 @@ const itemSelect = `SELECT i.id, i.library_id, i.kind, i.parent_id, i.show_id, i
 		ELSE 0 END,
 	COALESCE(sh.title, ''), COALESCE(sh.poster, ''), COALESCE(sh.backdrop, ''),
 	EXISTS (SELECT 1 FROM watchlist wl WHERE wl.user_id = @uid AND wl.item_id = i.id),
-	EXISTS (SELECT 1 FROM favorites fv WHERE fv.user_id = @uid AND fv.item_id = i.id)
+	EXISTS (SELECT 1 FROM favorites fv WHERE fv.user_id = @uid AND fv.item_id = i.id),
+	i.kind = 'movie' AND EXISTS (SELECT 1 FROM media_files tf WHERE tf.item_id = i.id AND tf.theater = 1)
+		AND NOT EXISTS (SELECT 1 FROM media_files tf WHERE tf.item_id = i.id AND tf.theater = 0)
 FROM items i
 LEFT JOIN watch_state w ON w.item_id = i.id AND w.user_id = @uid
 LEFT JOIN items sh ON sh.id = i.show_id`
@@ -150,7 +155,7 @@ func scanItem(r interface{ Scan(...any) error }) (*Item, error) {
 		&it.AddedAt, &it.MatchKey, &it.MetadataAt, &it.TVDBID, &it.IMDbID, &it.MetadataSource,
 		&it.Watch.Position, &it.Watch.Duration, &watched, &it.Watch.UpdatedAt,
 		&it.ChildCount, &it.UnwatchedCount,
-		&it.ShowTitle, &it.ShowPoster, &it.ShowBackdrop, &it.OnWatchlist, &it.Favorite)
+		&it.ShowTitle, &it.ShowPoster, &it.ShowBackdrop, &it.OnWatchlist, &it.Favorite, &it.TheaterCopy)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
