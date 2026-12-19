@@ -410,6 +410,8 @@ a.ext-score:hover { text-decoration: underline; }
   gap: 16px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
+  /* Snap to the gutter, not the edge, so the first card lines up with the row title. */
+  scroll-padding-inline: var(--gutter);
   padding: 4px var(--gutter) 10px;
   scrollbar-width: none;
 }
