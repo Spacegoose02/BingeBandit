@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { img } from '../api'
-import { episodeLabel, progressFraction, smartRuleText } from '../format'
+import { episodeLabel, progressFraction, smartRuleText, THEATER_NOTE } from '../format'
 import type { Collection, Item } from '../types'
 import { CollectionMenu, ItemMenu } from './CardMenu'
 import { Icon } from './Icon'
@@ -84,6 +84,7 @@ export function PosterCard({
         <div className={`poster-frame${squareArt(item) ? ' square' : ''}`}>
           <Art src={poster} label={item.title} />
           <Badge item={item} />
+          {item.theaterCopy && <span className="badge-theater" title={THEATER_NOTE}>Theater copy</span>}
           <Progress item={item} />
           <div className="poster-hover">
             <Icon name="play" fill size={34} />

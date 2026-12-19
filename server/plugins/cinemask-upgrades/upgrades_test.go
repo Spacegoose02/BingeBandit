@@ -51,6 +51,14 @@ func TestFind(t *testing.T) {
 	if r := rulesFrom(map[string]string{"want_hdr": "true"}); len(r.reasons(file{Width: 3840, Height: 2160, VideoCodec: "hevc"})) != 1 {
 		t.Error("4K without HDR should be listed when asked")
 	}
+	// A 4K telesync is still worth replacing, and loses to any proper copy.
+	ts := file{Width: 3840, Height: 2160, VideoCodec: "hevc", HDR: true, TheaterCopy: true}
+	if why := rulesFrom(nil).reasons(ts); len(why) != 1 || why[0] != "theater copy" {
+		t.Errorf("theater copy reasons: %v", why)
+	}
+	if better(ts, file{Width: 1280, Height: 720}) {
+		t.Error("a theater copy shouldn't count as the better copy")
+	}
 }
 
 // fakeCinemask answers like Cinemask: movie 949 is monitored with the

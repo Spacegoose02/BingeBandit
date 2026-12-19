@@ -147,6 +147,7 @@ const PosterCardView = memo(function Poster({ item, onPress, onFocus, preferFocu
       {src ? <Art source={src} style={s.posterImg} /> : <View style={[s.posterImg, s.fallback]}><Text style={s.fallbackText}>{item.title}</Text></View>}
       {item.watch?.watched && item.kind !== 'show' && <View style={s.badge}><Text style={s.badgeText}>✓</Text></View>}
       {!!item.unwatchedCount && <View style={s.badge}><Text style={s.badgeText}>{item.unwatchedCount}</Text></View>}
+      {item.theaterCopy && <View style={s.theater}><Text style={s.theaterText}>THEATER COPY</Text></View>}
       {p > 0 && <View style={s.progressTrack}><View style={[s.progressFill, { width: `${p * 100}%` }]} /></View>}
     </Focusable>
   )
@@ -288,6 +289,8 @@ const s = StyleSheet.create(scaled({
   seeAllText: { color: colors.text, fontSize: font.body, fontWeight: '700' },
   badge: { position: 'absolute', top: 12, right: 12, minWidth: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   badgeText: { color: colors.accentText, fontWeight: '800', fontSize: 22 },
+  theater: { position: 'absolute', left: 10, bottom: 16, borderRadius: 6, backgroundColor: colors.warn, paddingHorizontal: 10, paddingVertical: 3 },
+  theaterText: { color: '#1a1204', fontWeight: '800', fontSize: 16, letterSpacing: 1 },
   progressTrack: { position: 'absolute', left: 14, right: 14, bottom: 14, height: 8, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.6)' },
   progressFill: { height: 8, borderRadius: 4, backgroundColor: colors.accent },
   row: { marginBottom: 40 },

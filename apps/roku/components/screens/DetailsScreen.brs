@@ -74,6 +74,10 @@ sub onLoaded(event as object)
     m.top.findNode("meta").text = joinStrings(facts, "   ·   ")
     overview = getOr(it, "overview", "")
     if overview = "" then overview = getOr(it, "tagline", "")
+    ' A cam or telesync Cinemask grabbed before the film is out.
+    if getOr(it, "theaterCopy", false) = true
+        overview = "THEATER COPY: recorded in a cinema, so the picture and sound are rough. It will be replaced when a proper release comes out." + Chr(10) + Chr(10) + overview
+    end if
     m.top.findNode("overview").text = overview
 
     buildButtons(d)

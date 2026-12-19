@@ -250,6 +250,8 @@ export interface Item {
   showBackdrop?: string
   onWatchlist?: boolean
   favorite?: boolean
+  /** Every file is a cam, telesync or telecine recorded in a cinema. */
+  theaterCopy?: boolean
 }
 
 export interface Playlist {
@@ -693,6 +695,8 @@ export interface MediaFile {
   audioCodec: string
   audioChannels: number
   streams: MediaStream[]
+  /** The file name says cam, telesync or telecine. */
+  theaterCopy?: boolean
 }
 
 /** A chapter mark in a file; seconds from the start of the file. */

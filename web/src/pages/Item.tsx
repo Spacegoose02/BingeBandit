@@ -19,7 +19,7 @@ import { Modal } from '../components/Modal'
 import { Row } from '../components/Row'
 import { ThumbsButtons } from '../components/Thumbs'
 import { useApi, useDocumentTitle } from '../hooks'
-import { channelLabel, episodeLabel, fileSummary, formatBytes, formatClock, formatRuntime, languageName, progressFraction } from '../format'
+import { channelLabel, episodeLabel, fileSummary, formatBytes, formatClock, formatRuntime, languageName, progressFraction, THEATER_NOTE } from '../format'
 import { isMediaKind, type ExternalRatings, type Item, type ItemDetail, type MediaFile } from '../types'
 import { MediaItemView } from './MediaItem'
 import { DetailSkeleton } from '../components/Skeleton'
@@ -128,6 +128,7 @@ function ItemView({ detail, reload }: { detail: ItemDetail; reload: () => void }
               </button>
             )}
             <MetaLine item={item} />
+            {item.theaterCopy && <p className="theater-note">{THEATER_NOTE}</p>}
             {detail.externalRatings && <ExternalScores r={detail.externalRatings} />}
             {item.tagline && <p className="tagline">{item.tagline}</p>}
 
@@ -380,13 +381,14 @@ function FileInfo({ files, index, onChange, admin }: { files: MediaFile[]; index
           Version
           <select value={index} onChange={(e) => onChange(Number(e.target.value))}>
             {files.map((x, i) => (
-              <option key={x.id} value={i}>{fileSummary(x)} · {formatBytes(x.size)}</option>
+              <option key={x.id} value={i}>{fileSummary(x)} · {formatBytes(x.size)}{x.theaterCopy ? ' · Theater copy' : ''}</option>
             ))}
           </select>
         </label>
       )}
       <div className="chips">
         <span className="chip strong">{fileSummary(f)}</span>
+        {f.theaterCopy && <span className="chip theater-chip">Theater copy</span>}
         {f.bitDepth > 8 && <span className="chip">{f.bitDepth}-bit</span>}
         <span className="chip">{f.container.toUpperCase()}</span>
         <span className="chip">{formatBytes(f.size)}</span>

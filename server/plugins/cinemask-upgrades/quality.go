@@ -27,6 +27,9 @@ type file struct {
 	Height     int     `json:"height"`
 	HDR        bool    `json:"hdr"`
 	Duration   float64 `json:"duration"`
+	// TheaterCopy: a cam or telesync, by its name (older servers don't
+	// send it).
+	TheaterCopy bool `json:"theaterCopy"`
 }
 
 // Resolutions, lowest first. Widths count too, so a 1920×800 widescreen
@@ -73,8 +76,11 @@ func rulesFrom(s map[string]string) rules {
 // reasons says why a file is worth upgrading; none means it's fine.
 func (r rules) reasons(f file) []string {
 	var out []string
+	if f.TheaterCopy {
+		out = append(out, "theater copy")
+	}
 	if f.Height == 0 && f.Width == 0 {
-		return nil // not probed yet
+		return out // not probed yet
 	}
 	res := resolution(f.Width, f.Height)
 	if resRank(res) < resRank(r.Target) {
@@ -112,6 +118,9 @@ func describe(f file) string {
 
 // better reports whether a is the better copy of the same thing.
 func better(a, b file) bool {
+	if a.TheaterCopy != b.TheaterCopy {
+		return b.TheaterCopy
+	}
 	ra, rb := resRank(resolution(a.Width, a.Height)), resRank(resolution(b.Width, b.Height))
 	if ra != rb {
 		return ra > rb

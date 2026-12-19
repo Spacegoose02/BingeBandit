@@ -62,6 +62,7 @@ export const colors = {
   accentText: '#04211d',
   danger: '#f87171',
   ok: '#4ade80',
+  warn: '#f5b041',
 }
 
 // TVs are viewed from across the room: everything is bigger than on the web.
