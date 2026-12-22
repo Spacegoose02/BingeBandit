@@ -134,7 +134,7 @@ func passkeyError(err error) string {
 // ---- signing in ----
 
 func (s *Server) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow(clientIP(r)) {
+	if !s.limiter.allow(limitKey(r)) {
 		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 		return
 	}
@@ -153,7 +153,7 @@ func (s *Server) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := limitKey(r)
 	if !s.limiter.allow(ip) {
 		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 		return

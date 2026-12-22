@@ -77,11 +77,11 @@ func (l *linkManager) start(device string) *pendingLink {
 }
 
 func (s *Server) linkStart(w http.ResponseWriter, r *http.Request) {
-	if !s.linkLimiter.allow(clientIP(r)) {
+	if !s.linkLimiter.allow(limitKey(r)) {
 		writeErr(w, http.StatusTooManyRequests, "too many link codes requested; wait a few minutes")
 		return
 	}
-	s.linkLimiter.fail(clientIP(r)) // every start counts toward the limit
+	s.linkLimiter.fail(limitKey(r)) // every start counts toward the limit
 	var req struct {
 		Device string `json:"device"`
 	}

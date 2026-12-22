@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	"bingebandit/internal/store"
+	"bingebandit/internal/tunnel"
 )
 
 // netPolicy is the parsed network settings, cached so every request doesn't
@@ -19,6 +20,7 @@ type netPolicy struct {
 	lan       []*net.IPNet
 	remote    bool
 	publicURL string
+	tunnel    string // the remote access tunnel's mode (tunnel.Quick, ...), "" when off
 }
 
 type netHolder struct{ atomic.Pointer[netPolicy] }
@@ -76,6 +78,7 @@ func (s *Server) reloadNetwork() {
 	if p.publicURL == "" && s.Tunnel != nil {
 		p.publicURL = s.Tunnel.URL() // the tunnel's address stands in until the admin sets one
 	}
+	p.tunnel = s.Store.Setting(store.SettingTunnel)
 	p.trusted, _ = parseNets(s.Store.Setting(store.SettingTrustedProxies))
 	p.lan, _ = parseNets(s.Store.Setting(store.SettingLANNetworks))
 	s.netp.Store(p)
@@ -110,15 +113,13 @@ func (s *Server) network(next http.Handler) http.Handler {
 		if viaTunnel(r) {
 			// Through the tunnel: the client is whoever Cloudflare or
 			// Tailscale says, and never someone at home.
-			client := strings.TrimSpace(r.Header.Get("Cf-Connecting-IP"))
-			if net.ParseIP(client) == nil {
-				client = ""
-				if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-					hops := strings.Split(xff, ",")
-					client = strings.TrimSpace(hops[len(hops)-1])
-				}
-			}
+			client := tunnelClientIP(r, p.tunnel)
 			if ip := net.ParseIP(client); ip == nil || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+				if ip != nil {
+					// A tailnet device's private address: still outside, but it
+					// keeps its own lockout rather than sharing everyone's.
+					r = r.WithContext(context.WithValue(r.Context(), tunnelPeerKey, ip.String()))
+				}
 				client = "0.0.0.0" // unknown: counted as outside
 			}
 			r.RemoteAddr = net.JoinHostPort(client, "0")
@@ -163,7 +164,43 @@ func (s *Server) network(next http.Handler) http.Handler {
 	})
 }
 
-const tunnelKey ctxKey = 12
+// tunnelClientIP is the visitor's address as the tunnel reports it. Each
+// tunnel vouches for a different header, and only that one can be believed:
+// Cloudflare's edge overwrites Cf-Connecting-IP, while Tailscale Funnel
+// passes it through untouched but replaces X-Forwarded-For with the address
+// the connection really came from.
+func tunnelClientIP(r *http.Request, mode string) string {
+	if mode != tunnel.Tailscale {
+		if c := strings.TrimSpace(r.Header.Get("Cf-Connecting-IP")); net.ParseIP(c) != nil {
+			return c
+		}
+	}
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		hops := strings.Split(xff, ",")
+		return strings.TrimSpace(hops[len(hops)-1])
+	}
+	return ""
+}
+
+// limitKey is the address that rate limits count failures against. IPv6
+// users are usually handed a whole /64, so counting each address on its own
+// would let one person step around a lockout by changing address.
+func limitKey(r *http.Request) string {
+	addr := clientIP(r)
+	if peer, ok := r.Context().Value(tunnelPeerKey).(string); ok {
+		addr = "tunnel:" + peer
+	}
+	ip := net.ParseIP(clientIP(r))
+	if ip == nil || ip.To4() != nil || addr != clientIP(r) {
+		return addr
+	}
+	return (&net.IPNet{IP: ip.Mask(net.CIDRMask(64, 128)), Mask: net.CIDRMask(64, 128)}).String()
+}
+
+const (
+	tunnelKey     ctxKey = 12
+	tunnelPeerKey ctxKey = 13 // a tunnel visitor's private address, for rate limits only
+)
 
 // TunnelHandler marks requests that came through the remote access tunnel's
 // own listener, which network then treats as from outside.

@@ -545,7 +545,7 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeStoreErr(w, err)
 		return
 	}
-	// Sign the user out everywhere after an admin reset.
-	s.Store.DeleteUserSessions(id)
+	// Sign the user and their profiles out everywhere after an admin reset.
+	s.Store.DeleteOtherSessions(id, "")
 	w.WriteHeader(http.StatusNoContent)
 }

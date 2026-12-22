@@ -974,7 +974,7 @@ export default function Account() {
     e.preventDefault()
     try {
       await api.put('/api/me/password', { current, new: next })
-      setMsg({ ok: true, text: hasPassword ? 'Password changed.' : 'Password set. You can now sign in with it too.' })
+      setMsg({ ok: true, text: hasPassword ? 'Password changed. Your other devices will need to sign in again.' : 'Password set. You can now sign in with it too. Your other devices will need to sign in again.' })
       setCurrent('')
       setNext('')
       if (!hasPassword) refresh()
