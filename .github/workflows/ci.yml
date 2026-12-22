@@ -70,6 +70,51 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends mpv ffmpeg
           npm ci && npm test
 
+  playback:
+    # Plays generated videos through each app's player against a real
+    # server: the web player and the Windows app's player page in Chromium
+    # (web/e2e), and the TV app's player in Jest (apps/tv/__tests__/playback).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            apps/tv/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Install ffmpeg
+        run: |
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg
+      - name: Build the server with the web app
+        run: |
+          (cd web && npm ci && npm run build)
+          (cd server && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bingebandit" ./cmd/bingebandit)
+          echo "BB_E2E_BINARY=$RUNNER_TEMP/bingebandit" >> "$GITHUB_ENV"
+      - name: Install Chromium
+        working-directory: web
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Web and Windows player tests
+        working-directory: web
+        run: npm run test:playback
+      - name: TV player tests
+        working-directory: apps/tv
+        run: npm ci && npm run test:playback
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playback-report
+          path: web/playwright-report
+          retention-days: 7
+
   roku-app:
     runs-on: ubuntu-latest
     steps:

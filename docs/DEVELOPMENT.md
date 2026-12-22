@@ -82,8 +82,21 @@ CI (`.github/workflows/ci.yml`) runs these on every push. Run the ones for what 
 | Go | `go vet ./... && go test ./...` | `server/` |
 | TV app | `npm ci && npx tsc --noEmit && npx eslint App.tsx src` | `apps/tv/` |
 | Roku | `npx brighterscript --project bsconfig.json`, then `./build.sh` | `apps/roku/` |
+| Windows app | `npm ci && npm test` (plays a clip through a real mpv when mpv and ffmpeg are installed) | `apps/desktop/` |
+| Playback, web and Windows | `npm run build`, then `npx playwright install chromium` once and `npm run test:playback` | `web/` |
+| Playback, TV app | `npm run test:playback` | `apps/tv/` |
 
 `tv-android.yml` also builds both Android flavours on pull requests that touch `apps/tv/android` or the TV app's packages.
+
+### Playback tests
+
+The playback tests start a real server with a small generated library (`testing/playback-server.js`: an H.264 MP4 with a sidecar `.srt`, an MPEG-2 MKV with two audio tracks that every client has to convert, and a show with two 6-second episodes) and play it through each app's player. They need Go and ffmpeg (with libx264). Each run builds the server into a temporary folder, unless `BB_E2E_BINARY` names one already built; for the browser tests it must have the web app embedded, so run `npm run build` in `web/` first.
+
+- **Web** (`web/e2e/web-player.spec.ts`, Playwright and Chromium): direct play, conversion to HLS and stopping it on leaving, resuming, seeking in a conversion, switching audio track, subtitles, and an episode's end (watched, Up Next, the next one playing).
+- **Windows app** (`web/e2e/windows-player.spec.ts`): the player page as the Windows app runs it, with a stand-in for the bridge to mpv that records what the page asks of mpv and sends mpv's events back. `apps/desktop/test/mpv.test.js` covers mpv's side.
+- **TV app** (`apps/tv/__tests__/playback`, Jest): the real `Player` screen and `api.ts` against the server, with ExoPlayer replaced by a stand-in whose callbacks the tests call. It checks what the player hands ExoPlayer (fetching those URLs for real), the progress it reports, falling back to conversion, freeing the conversion on leaving and going on to the next episode.
+
+Add a test there when you fix a playback bug. A failure in CI uploads the Playwright report (`playback-report`), with a trace of each failed test.
 
 A few Go tests generate small test videos with `ffmpeg` and skip themselves when it isn't on the PATH (CI doesn't install it), so run them locally when you touch transcoding, markers or Hue Sync.
 
