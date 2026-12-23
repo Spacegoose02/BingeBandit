@@ -142,6 +142,12 @@ func followYouTube(ctx context.Context, playlist, userAgent string) (*ytFollower
 	return f, nil
 }
 
+// ytParallel is how many segments are downloaded at once. One at a time
+// on one connection pulled less than real time from YouTube on a test
+// stream (99 s of video in 120 s), so the follower slipped behind; ffmpeg
+// fetches the next segment while it reads one too.
+const ytParallel = 3
+
 // followSegments writes the playlist's segments to w as they appear, until
 // the stream ends, YouTube refuses the playlist, or ctx is done.
 func followSegments(ctx context.Context, base *url.URL, userAgent string, p ytPlaylist, w io.Writer) error {
@@ -150,44 +156,28 @@ func followSegments(ctx context.Context, base *url.URL, userAgent string, p ytPl
 	next := p.seq + int64(max(len(p.segs)-3, 0))
 	var playlistFails int
 	for {
-		last := p.seq + int64(len(p.segs)) // one past the newest
-		if next < p.seq && len(p.segs) > 0 {
-			// Left the playlist while we were busy: ask for it by number.
-			for ; next < p.seq; next++ {
-				u := segmentByNumber(p.segs[0], next)
-				if u == "" {
-					break
-				}
-				b, err := fetchYTSegment(ctx, u, userAgent, p.target)
-				if err != nil {
-					if ctx.Err() != nil {
-						return ctx.Err()
-					}
-					break
-				}
-				if _, err := w.Write(b); err != nil {
-					return err
-				}
-			}
-			if next < p.seq {
+		// What's to fetch: any that left the playlist while we were busy,
+		// asked for by number, then the new ones.
+		var batch []ytSegment
+		for ; next < p.seq && len(p.segs) > 0; next++ {
+			u := segmentByNumber(p.segs[0], next)
+			if u == "" {
 				log.Printf("live tv: YouTube: skipped %d segments that left the playlist", p.seq-next)
 				next = p.seq
+				break
 			}
+			batch = append(batch, ytSegment{n: next, url: u, expired: true})
 		}
-		for ; next < last; next++ {
-			b, err := fetchYTSegment(ctx, p.segs[next-p.seq], userAgent, p.target)
-			if err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				// One that won't come is skipped rather than holding up
-				// the rest; the playlist moves on regardless.
-				log.Printf("live tv: YouTube: segment %d: %v; skipping it", next, err)
-				continue
-			}
-			if _, err := w.Write(b); err != nil {
-				return err
-			}
+		if len(batch) > 0 {
+			// Worth knowing: a follower that keeps landing here isn't
+			// keeping up with the stream.
+			log.Printf("live tv: YouTube: fetching %d segments that already left the playlist", len(batch))
+		}
+		for ; next < p.seq+int64(len(p.segs)); next++ {
+			batch = append(batch, ytSegment{n: next, url: p.segs[next-p.seq]})
+		}
+		if err := fetchInOrder(ctx, batch, userAgent, p.target, w); err != nil {
+			return err
 		}
 		if p.ended {
 			return io.EOF
@@ -218,6 +208,69 @@ func followSegments(ctx context.Context, base *url.URL, userAgent string, p ytPl
 			}
 		}
 	}
+}
+
+type ytSegment struct {
+	n       int64
+	url     string
+	expired bool // asked for by number after it left the playlist
+}
+
+// fetchInOrder downloads segments ytParallel at a time and writes them to w
+// in order. One that won't come is skipped rather than holding up the rest;
+// the playlist moves on regardless.
+func fetchInOrder(ctx context.Context, segs []ytSegment, userAgent string, target time.Duration, w io.Writer) error {
+	if len(segs) == 0 {
+		return nil
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type result struct {
+		b   []byte
+		err error
+	}
+	results := make([]chan result, len(segs))
+	for i := range results {
+		results[i] = make(chan result, 1)
+	}
+	sem := make(chan struct{}, ytParallel)
+	go func() {
+		for i, s := range segs {
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			go func() {
+				defer func() { <-sem }()
+				b, err := fetchYTSegment(ctx, s.url, userAgent, target)
+				results[i] <- result{b, err}
+			}()
+		}
+	}()
+	for i, s := range segs {
+		var r result
+		select {
+		case r = <-results[i]:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		if r.err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if s.expired {
+				log.Printf("live tv: YouTube: segment %d left the playlist and couldn't be fetched (%v); skipping it", s.n, r.err)
+			} else {
+				log.Printf("live tv: YouTube: segment %d: %v; skipping it", s.n, r.err)
+			}
+			continue
+		}
+		if _, err := w.Write(r.b); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type statusError struct {
