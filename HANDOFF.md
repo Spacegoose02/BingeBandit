@@ -37,7 +37,8 @@ Before changing code, know these:
 - **Migrations are append-only and hashed.** Add a new one at the end of `store/schema.go`; `migrate_test.go` fails if a shipped one changes (v0.22.0 broke upgrades that way). Prefer prefs or settings rows when they'll do.
 - **Every user-facing item query goes through `store.visible`** (library access, profiles and kid mode). Hidden things answer 404.
 - **Three clients share the API:** web (`web/src/types.ts`, which the Windows app shows full screen), TV app (`apps/tv/src/types.ts`) and Roku. Older installed apps don't send new fields, so the server must keep stored values when a field is missing.
-- **The TV app is mostly tested by typechecking.** Most TV work since the phone layouts was never run on a device; say so in the log when that's the case, and say what you did try.
+- **The TV app is mostly tested by typechecking.** Most TV work since the phone layouts was never run on a device; say so in the log when that's the case, and say what you did try. Its player now has playback tests against a real server (`apps/tv/__tests__/playback`), with ExoPlayer itself stood in for.
+- **Playback tests run on every pull request** (the `playback` job): web, Windows and TV players against a real server. Add one when you fix a playback bug (DEVELOPMENT.md, Playback tests).
 - **Plugins are separate binaries** under `server/plugins/`, listed in `build.sh`, `build.ps1`, the Dockerfile and `release.yml`. A new bundled plugin goes in all four.
 
 ### Open work (task board, 2026-10-31)
@@ -69,6 +70,17 @@ Most outside services and all hardware were only tested against fakes. These are
 Add a dated `##` section at the top of the log (right under `# Log`, not above **Start here**) for each piece of work: what changed (with file and function names), the migration number if any, and what was and wasn't tested. Update **Open work** and **Never tried for real** when they change, and the date and release line above.
 
 # Log
+
+## Playback tests for the web, Windows and TV apps (2026-12-22)
+
+Michael asked for automatic playback tests so frequent releases don't break playback. Before this the three apps had two test files between them (both in the Windows app) and nothing played a video end to end.
+
+- **`testing/playback-server.js`** starts a real server on a free port with a generated library: `Direct Clip` (H.264/AAC MP4 with an English `.srt`), `Convert Clip` (MPEG-2 with two MP2 tracks in MKV, so every client converts it) and `Test Show` with two 6-second episodes. Shared by both suites below. `BB_E2E_BINARY` reuses a built server; `BB_E2E_KEEP=1` keeps its folder and log.
+- **Web** (`web/e2e/web-player.spec.ts`, Playwright, `npm run test:playback`): 7 tests: direct play and the position saved on Back, resuming from `?t=`, converting to HLS and the `DELETE /api/transcode/{id}` on leaving, seeking forward in a conversion, switching to the second audio track (a new conversion with `audioStream`), subtitles off and on, and an episode playing to its end (watched, Up Next, Play now).
+- **Windows app** (`web/e2e/windows-player.spec.ts`): 5 tests of `DesktopPlayer.tsx` with a stand-in `window.bbDesktop`: what it asks mpv to play (URL, start, sidecar subtitles, all fetched for real with the token), progress from mpv's time events, mpv closing, an episode's end going on to the next, and mpv errors shown.
+- **TV app** (`apps/tv/__tests__/playback/player.test.tsx`, Jest, `npm run test:playback`): 6 tests of the real `Player` screen and `api.ts`, with `react-native-video`, AsyncStorage, NetInfo and safe-area replaced (`setup.js`): direct play source and auth header (a byte range fetched for real), progress every 10 s and on leaving, resume position, subtitle cues, converting MPEG-2 and freeing the conversion on leaving, falling back to conversion when direct play errors, and an episode's end. `npm test` skips them (`jest.config.js`).
+- **CI:** a new `playback` job in `ci.yml` runs all of them with ffmpeg and Chromium's headless shell; a failure uploads the Playwright report.
+- **Tested:** all 18 pass here (the web suite 3 times over with `--repeat-each 3`, no flakes). Commenting out the TV player's `DELETE` of its conversion on leaving fails the matching test, as it should. Not covered: Roku (BrightScript has no runner here), ExoPlayer and mpv decoding for real in these suites, Live TV, Watch Together and casting.
 
 ## Login lockout behind tunnels, sign-ins that expire (2026-12-22, no migration)
 

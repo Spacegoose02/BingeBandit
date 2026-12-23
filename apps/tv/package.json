@@ -7,7 +7,8 @@
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "start": "react-native start",
-    "test": "jest"
+    "test": "jest",
+    "test:playback": "jest -c jest.playback.config.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^3.1.1",
