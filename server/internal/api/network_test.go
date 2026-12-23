@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"bingebandit/internal/store"
+	"bingebandit/internal/tunnel"
 )
 
 func netTestServer(t *testing.T, settings map[string]string) *Server {
@@ -126,5 +127,55 @@ func TestTunnelTrafficIsRemote(t *testing.T) {
 	// The same address on the main listener is still local.
 	if _, ip, _ := serve(s, "127.0.0.1:50000", map[string]string{"Cf-Connecting-IP": "203.0.113.9"}); ip != "127.0.0.1" {
 		t.Fatalf("main listener believed Cf-Connecting-IP: %s", ip)
+	}
+}
+
+// Funnel passes Cf-Connecting-IP straight through from the visitor, so in
+// Tailscale mode only the X-Forwarded-For that tailscaled sets counts.
+func TestFunnelIgnoresCloudflareHeader(t *testing.T) {
+	s := netTestServer(t, map[string]string{store.SettingTunnel: tunnel.Tailscale})
+	through := func(hdr map[string]string) (ip, key string) {
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8485/x", nil)
+		req.RemoteAddr = "127.0.0.1:50000"
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		s.TunnelHandler(s.network(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ip, key = clientIP(r), limitKey(r)
+		}))).ServeHTTP(httptest.NewRecorder(), req)
+		return
+	}
+	if ip, _ := through(map[string]string{"Cf-Connecting-IP": "203.0.113.50", "X-Forwarded-For": "198.51.100.7"}); ip != "198.51.100.7" {
+		t.Fatalf("Funnel believed a faked Cf-Connecting-IP: %s", ip)
+	}
+	// Tailnet devices on private addresses are still outside, but each has its own lockout.
+	ipA, keyA := through(map[string]string{"X-Forwarded-For": "fd7a:115c:a1e0::1"})
+	_, keyB := through(map[string]string{"X-Forwarded-For": "fd7a:115c:a1e0::2"})
+	if ipA != "0.0.0.0" || keyA == keyB {
+		t.Fatalf("tailnet devices: ip %s, keys %s %s", ipA, keyA, keyB)
+	}
+
+	// Cloudflare's edge sets Cf-Connecting-IP itself, so it's believed there.
+	s.Store.SetSettings(map[string]string{store.SettingTunnel: tunnel.Cloudflare})
+	s.reloadNetwork()
+	if ip, _ := through(map[string]string{"Cf-Connecting-IP": "203.0.113.50", "X-Forwarded-For": "198.51.100.7"}); ip != "203.0.113.50" {
+		t.Fatalf("Cloudflare tunnel: %s", ip)
+	}
+}
+
+func TestLimitKeyGroupsIPv6(t *testing.T) {
+	key := func(addr string) string {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.RemoteAddr = addr
+		return limitKey(r)
+	}
+	if a, b := key("[2001:db8:1:2::a]:1"), key("[2001:db8:1:2:ffff::b]:1"); a != b || a != "2001:db8:1:2::/64" {
+		t.Fatalf("one /64 should share a lockout: %s %s", a, b)
+	}
+	if a, b := key("[2001:db8:1:2::a]:1"), key("[2001:db8:1:3::a]:1"); a == b {
+		t.Fatal("different /64s shared a lockout")
+	}
+	if k := key("203.0.113.9:1"); k != "203.0.113.9" {
+		t.Fatalf("IPv4: %s", k)
 	}
 }

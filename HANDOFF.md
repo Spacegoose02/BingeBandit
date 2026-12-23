@@ -82,6 +82,16 @@ Michael asked for automatic playback tests so frequent releases don't break play
 - **CI:** a new `playback` job in `ci.yml` runs all of them with ffmpeg and Chromium's headless shell; a failure uploads the Playwright report.
 - **Tested:** all 18 pass here (the web suite 3 times over with `--repeat-each 3`, no flakes). Commenting out the TV player's `DELETE` of its conversion on leaving fails the matching test, as it should. Not covered: Roku (BrightScript has no runner here), ExoPlayer and mpv decoding for real in these suites, Live TV, Watch Together and casting.
 
+## Login lockout behind tunnels, sign-ins that expire (2026-12-22, no migration)
+
+Michael asked to fix items 2 and 5 of the 2026-12-08 security review.
+
+- **Tunnel addresses** (`api/network.go`, `tunnelClientIP`): each tunnel's own header is the only one believed. Cloudflare's edge overwrites `Cf-Connecting-IP`, so Cloudflare modes use it. Tailscale Funnel passes `Cf-Connecting-IP` through from the visitor untouched but replaces `X-Forwarded-For` with the real source (`addProxyForwardedHeaders` in tailscale's `ipn/ipnlocal/serve.go`), so Tailscale mode uses only `X-Forwarded-For`. Before, a Funnel visitor could send any `Cf-Connecting-IP` and get a fresh lockout per request. The mode comes from `netPolicy.tunnel` (the `remote_tunnel` setting).
+- **Lockout keys** (`limitKey`): login, passkey, PIN, passcode and TV-link limits now count failures per IPv6 /64 instead of per address, since one home gets a whole /64. A tunnel visitor on a private address (a tailnet device over IPv6) is still `0.0.0.0` and away from home, but its lockout is keyed on its own address (`tunnelPeerKey`), so it no longer shares one with every other such visitor.
+- **Sign-ins expire** (`store.SessionIdleLimit`, 90 days unused): `UserBySession` deletes and refuses a session idle that long, `Sessions` hides them, and `CreateSession` sweeps them. Using a session pushes it out (last_seen was already refreshed every 5 minutes). There's no limit for a sign-in in regular use, so TVs and Roku stay signed in. API keys don't expire.
+- **Password change** (`changePassword`): signs out every other session of the account and its profiles (`store.DeleteOtherSessions`); the device that changed it stays signed in. An admin password reset now signs out the user's profiles too. The web Account page says other devices need to sign in again.
+- **Tested:** `TestFunnelIgnoresCloudflareHeader`, `TestLimitKeyGroupsIPv6`, `TestSessionsExpireWhenIdle`, `TestDeleteOtherSessions`, `TestChangePasswordSignsOutOtherDevices`, `go vet ./... && go test ./...`, gofmt, web typecheck. **Not tried:** a real Tailscale Funnel or Cloudflare tunnel (the header behaviour is from their source and docs).
+
 ## Mark theater copies (cams, telesyncs) from Cinemask (2026-12-19, migration 66)
 
 Michael asked for movies that come in as a theater copy (CAM, TS) to say so, so people know before they watch.

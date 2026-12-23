@@ -53,9 +53,9 @@ Rules:
 |---|---|---|
 | GET | `/me` | The signed-in user. |
 | GET / PUT | `/me/prefs` | Playback preferences (audio/subtitle language, skip intro, …), `hiddenTabs`: the app menu tabs turned off (`sports`, `live`, `more`), `pinnedTabs`: tabs that stay under More until pinned (`discover`), `notifyTogether` (others may invite you to watch together), `liveFollows` (Live TV show titles to be alerted about `liveAlertMinutes` before they air; 0 turns the alerts off) and `quietWhilePlaying` (no pop-ups over a movie or show). |
-| PUT | `/me/password` | `{current, new}`. |
+| PUT | `/me/password` | `{current, new}`. Signs out every other device of the account and its profiles. |
 | GET | `/me/history` | Your recent plays. |
-| GET / DELETE | `/me/sessions`, `/me/sessions/{id}` | Signed-in devices; sign one out. |
+| GET / DELETE | `/me/sessions`, `/me/sessions/{id}` | Signed-in devices; sign one out. A sign-in that goes unused for 90 days ends by itself. |
 | GET / POST / DELETE | `/me/keys`, `/me/keys/{id}` | API keys. POST `{name, limited}` returns `{key, info}`; the key is only shown then. `limited: true` makes a read-only key. |
 | GET / DELETE | `/me/identities`, `/me/identities/{id}` | Accounts linked for single sign-on. |
 | PUT | `/me/share-activity` | `{share: true}` lets others see what you're watching. |

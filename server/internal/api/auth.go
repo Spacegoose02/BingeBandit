@@ -214,7 +214,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("bingebandit-timing"), bcrypt.DefaultCost)
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := limitKey(r)
 	if !s.limiter.allow(ip) {
 		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 		return
@@ -540,6 +540,12 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	hash, _ := bcrypt.GenerateFromPassword([]byte(req.New), bcrypt.DefaultCost)
 	if err := s.Store.SetPassword(u.ID, string(hash)); err != nil {
+		writeStoreErr(w, err)
+		return
+	}
+	// A new password should lock out whoever knew the old one, so every
+	// other device signs in again. This one stays signed in.
+	if err := s.Store.DeleteOtherSessions(u.ID, sessionToken(r)); err != nil {
 		writeStoreErr(w, err)
 		return
 	}
