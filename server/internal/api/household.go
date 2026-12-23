@@ -405,7 +405,7 @@ func (s *Server) switchProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if target.HasPasscode && target.ID != u.ID {
-		key := "pin:" + strconv.FormatInt(target.ID, 10) + ":" + clientIP(r)
+		key := "pin:" + strconv.FormatInt(target.ID, 10) + ":" + limitKey(r)
 		if !s.limiter.allow(key) {
 			writeErr(w, http.StatusTooManyRequests, "too many wrong tries; wait 15 minutes")
 			return

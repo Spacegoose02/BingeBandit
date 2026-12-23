@@ -164,7 +164,7 @@ func (s *Server) unlockSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"unlocked": true})
 		return
 	}
-	key := "passcode:" + strconv.FormatInt(u.ID, 10) + ":" + clientIP(r)
+	key := "passcode:" + strconv.FormatInt(u.ID, 10) + ":" + limitKey(r)
 	if !s.limiter.allow(key) {
 		writeErr(w, http.StatusTooManyRequests, "too many wrong tries; wait 15 minutes")
 		return

@@ -354,8 +354,14 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// SessionIdleLimit is how long a sign-in lasts without being used. A device
+// that's used at least this often stays signed in; one left in a drawer, or
+// a token that leaked and sat unused, stops working.
+const SessionIdleLimit int64 = 90 * 24 * 60 * 60
+
 func (s *Store) CreateSession(token string, userID int64, device, ip string) error {
 	t := now()
+	s.db.Exec(`DELETE FROM sessions WHERE last_seen < ?`, t-SessionIdleLimit)
 	_, err := s.db.Exec(`INSERT INTO sessions (token_hash, user_id, device, ip, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?)`,
 		hashToken(token), userID, device, ip, t, t)
 	return err
@@ -374,8 +380,13 @@ func (s *Store) UserBySession(token string) (*User, error) {
 	if err != nil {
 		return nil, err
 	}
+	t := now()
+	if t-lastSeen > SessionIdleLimit {
+		s.db.Exec(`DELETE FROM sessions WHERE token_hash = ?`, h)
+		return nil, ErrNotFound
+	}
 	// Avoid a write on every request; minute-level freshness is plenty.
-	if t := now(); t-lastSeen > 300 {
+	if t-lastSeen > 300 {
 		s.db.Exec(`UPDATE sessions SET last_seen = ? WHERE token_hash = ?`, t, h)
 	}
 	return s.UserByID(uid)
@@ -394,7 +405,7 @@ type Session struct {
 
 func (s *Store) Sessions(userID int64, currentToken string) ([]Session, error) {
 	cur := hashToken(currentToken)
-	rows, err := s.db.Query(`SELECT token_hash, device, ip, created_at, last_seen FROM sessions WHERE user_id = ? ORDER BY last_seen DESC`, userID)
+	rows, err := s.db.Query(`SELECT token_hash, device, ip, created_at, last_seen FROM sessions WHERE user_id = ? AND last_seen >= ? ORDER BY last_seen DESC`, userID, now()-SessionIdleLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -434,5 +445,14 @@ func (s *Store) DeleteSession(token string) error {
 
 func (s *Store) DeleteUserSessions(userID int64) error {
 	_, err := s.db.Exec(`DELETE FROM sessions WHERE user_id = ?`, userID)
+	return err
+}
+
+// DeleteOtherSessions signs an account and its profiles out everywhere
+// except the session with keepToken (everywhere when keepToken is ""), as
+// after a password change.
+func (s *Store) DeleteOtherSessions(userID int64, keepToken string) error {
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE (user_id = ? OR user_id IN (SELECT id FROM users WHERE owner_id = ?)) AND token_hash != ?`,
+		userID, userID, hashToken(keepToken))
 	return err
 }
