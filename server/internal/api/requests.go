@@ -847,7 +847,9 @@ func (s *Server) titleInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	ann := s.annotateRequestable(u, []metadata.Requestable{info.Requestable}, false)[0]
 	out := map[string]any{"title": ann, "backdrop": info.Backdrop, "status": info.Status, "has4K": s.Store.Has4K(kind, id),
-		"fourK": s.fourKOn() || u.IsAdmin, "limit": s.limitState(u, kind), "kidsWait": u.Kid && u.OwnerID != 0}
+		"fourK": s.fourKOn() || u.IsAdmin, "limit": s.limitState(u, kind), "kidsWait": u.Kid && u.OwnerID != 0,
+		"tagline": info.Tagline, "runtime": info.Runtime, "genres": info.Genres, "rating": info.Rating, "trailer": info.Trailer,
+		"cast": info.Cast, "crew": info.Crew}
 	// Where it can go (?library= is the one the app was showing).
 	libs := s.requestLibraries(u, kind)
 	if libs == nil {

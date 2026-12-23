@@ -1085,6 +1085,17 @@ export interface RequestTitleInfo {
   libraries?: { id: number; name: string }[]
   /** The one to offer first. */
   library?: number
+  tagline?: string
+  /** Minutes (a show's usual episode). */
+  runtime?: number
+  genres?: string[]
+  /** TMDB's vote average, out of 10. */
+  rating?: number
+  /** YouTube key. */
+  trailer?: string
+  cast?: { name: string; role?: string; photo?: string }[]
+  /** Directors, writers, creators. */
+  crew?: { name: string; role?: string; photo?: string }[]
 }
 
 export interface RequestLimit {

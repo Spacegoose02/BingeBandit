@@ -44,6 +44,70 @@ type TitleInfo struct {
 	Backdrop string       `json:"backdrop,omitempty"`
 	Status   string       `json:"status,omitempty"` // TMDB's: Released, In Production, Returning Series, Ended…
 	Seasons  []SeasonInfo `json:"seasons,omitempty"`
+	// For the details a title the server doesn't have shows.
+	Tagline string       `json:"tagline,omitempty"`
+	Runtime int          `json:"runtime,omitempty"` // minutes; a show's usual episode length
+	Genres  []string     `json:"genres,omitempty"`
+	Rating  float64      `json:"rating,omitempty"`  // TMDB's vote average, out of 10
+	Trailer string       `json:"trailer,omitempty"` // YouTube key
+	Cast    []CastMember `json:"cast,omitempty"`
+	Crew    []CastMember `json:"crew,omitempty"` // directors, writers, creators
+}
+
+// CastMember is someone in a title's credits.
+type CastMember struct {
+	Name  string `json:"name"`
+	Role  string `json:"role,omitempty"`  // who they played, or their job
+	Photo string `json:"photo,omitempty"` // URL
+}
+
+// titleCredits is the first few of the cast and who made it.
+func titleCredits(c tmdbCredits, creators []named) (cast, crew []CastMember) {
+	for i, p := range c.Cast {
+		if i >= 12 {
+			break
+		}
+		cast = append(cast, CastMember{Name: p.Name, Role: p.Character, Photo: store.ImageURL(img(p.ProfilePath))})
+	}
+	for _, p := range creators {
+		crew = append(crew, CastMember{Name: p.Name, Role: "Creator"})
+	}
+	at := map[string]int{} // a name's place in crew, to join their jobs
+	for i, p := range crew {
+		at[p.Name] = i
+	}
+	for _, p := range c.Crew {
+		if !crewJobs[p.Job] || p.Job == "Creator" {
+			continue
+		}
+		if i, ok := at[p.Name]; ok {
+			if !strings.Contains(crew[i].Role, p.Job) {
+				crew[i].Role += ", " + p.Job
+			}
+			continue
+		}
+		if len(crew) >= 4 {
+			continue
+		}
+		at[p.Name] = len(crew)
+		crew = append(crew, CastMember{Name: p.Name, Role: p.Job})
+	}
+	return cast, crew
+}
+
+func genreNames(list []named) []string {
+	out := []string{}
+	for _, g := range list {
+		out = append(out, g.Name)
+	}
+	return out
+}
+
+// videoLangs asks TMDB for trailers in the app's language and in English,
+// since many titles only have English ones.
+func (t *TMDB) videoLangs() url.Values {
+	lang, _, _ := strings.Cut(t.lang, "-")
+	return url.Values{"append_to_response": {"videos,credits"}, "include_video_language": {lang + ",en,null"}}
 }
 
 type cached struct {
@@ -254,19 +318,28 @@ func (s *Service) TitleInfo(ctx context.Context, kind string, id int64) (*TitleI
 	return remember(fmt.Sprintf("info:%s:%d:%s", kind, id, c.lang), func() (*TitleInfo, error) {
 		if kind == "movie" {
 			var m struct {
-				Title        string `json:"title"`
-				Overview     string `json:"overview"`
-				PosterPath   string `json:"poster_path"`
-				BackdropPath string `json:"backdrop_path"`
-				ReleaseDate  string `json:"release_date"`
-				Status       string `json:"status"`
+				Title        string      `json:"title"`
+				Overview     string      `json:"overview"`
+				PosterPath   string      `json:"poster_path"`
+				BackdropPath string      `json:"backdrop_path"`
+				ReleaseDate  string      `json:"release_date"`
+				Status       string      `json:"status"`
+				Tagline      string      `json:"tagline"`
+				Runtime      int         `json:"runtime"`
+				Genres       []named     `json:"genres"`
+				VoteAverage  float64     `json:"vote_average"`
+				Videos       tmdbVideos  `json:"videos"`
+				Credits      tmdbCredits `json:"credits"`
 			}
-			if err := c.get(ctx, fmt.Sprintf("/movie/%d", id), nil, &m); err != nil {
+			if err := c.get(ctx, fmt.Sprintf("/movie/%d", id), c.videoLangs(), &m); err != nil {
 				return nil, err
 			}
+			cast, crew := titleCredits(m.Credits, nil)
 			return &TitleInfo{Requestable: Requestable{Kind: kind, TMDBID: id, Title: m.Title, Year: yearOf(m.ReleaseDate, 0),
 				Overview: m.Overview, Poster: store.ImageURL(img(m.PosterPath)), ReleaseDate: m.ReleaseDate},
-				Backdrop: store.ImageURL(img(m.BackdropPath)), Status: m.Status}, nil
+				Backdrop: store.ImageURL(img(m.BackdropPath)), Status: m.Status,
+				Tagline: m.Tagline, Runtime: m.Runtime, Genres: genreNames(m.Genres), Rating: m.VoteAverage,
+				Trailer: pickTrailer(m.Videos), Cast: cast, Crew: crew}, nil
 		}
 		var sh struct {
 			Name         string `json:"name"`
@@ -281,13 +354,26 @@ func (s *Service) TitleInfo(ctx context.Context, kind string, id int64) (*TitleI
 				EpisodeCount int    `json:"episode_count"`
 				AirDate      string `json:"air_date"`
 			} `json:"seasons"`
+			Tagline        string      `json:"tagline"`
+			EpisodeRunTime []int       `json:"episode_run_time"`
+			Genres         []named     `json:"genres"`
+			VoteAverage    float64     `json:"vote_average"`
+			Videos         tmdbVideos  `json:"videos"`
+			Credits        tmdbCredits `json:"credits"`
+			CreatedBy      []named     `json:"created_by"`
 		}
-		if err := c.get(ctx, fmt.Sprintf("/tv/%d", id), nil, &sh); err != nil {
+		if err := c.get(ctx, fmt.Sprintf("/tv/%d", id), c.videoLangs(), &sh); err != nil {
 			return nil, err
 		}
+		cast, crew := titleCredits(sh.Credits, sh.CreatedBy)
 		info := &TitleInfo{Requestable: Requestable{Kind: kind, TMDBID: id, Title: sh.Name, Year: yearOf(sh.FirstAirDate, 0),
 			Overview: sh.Overview, Poster: store.ImageURL(img(sh.PosterPath)), ReleaseDate: sh.FirstAirDate},
-			Backdrop: store.ImageURL(img(sh.BackdropPath)), Status: sh.Status, Seasons: []SeasonInfo{}}
+			Backdrop: store.ImageURL(img(sh.BackdropPath)), Status: sh.Status, Seasons: []SeasonInfo{},
+			Tagline: sh.Tagline, Genres: genreNames(sh.Genres), Rating: sh.VoteAverage,
+			Trailer: pickTrailer(sh.Videos), Cast: cast, Crew: crew}
+		if len(sh.EpisodeRunTime) > 0 {
+			info.Runtime = sh.EpisodeRunTime[0]
+		}
 		for _, se := range sh.Seasons {
 			if se.SeasonNumber <= 0 { // specials
 				continue

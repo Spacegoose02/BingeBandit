@@ -64,39 +64,144 @@ export function RequestStatus({ r, compact }: { r: TitleRequest; compact?: boole
   return <span className={`pill ${cls}`}>{label}</span>
 }
 
-/** A TMDB title with what can be done with it: watch, see its request, or ask. */
+/** What can be done with a title: watch it, see its request, or ask. */
+function TitleAction({ title: r, onAsk, size = 'sm' }: { title: RequestableTitle; onAsk: () => void; size?: 'sm' | 'md' }) {
+  const req = r.request
+  const btn = size === 'sm' ? ' btn-sm' : ''
+  if (r.itemId)
+    return (
+      <Link className={`btn btn-glass${btn}`} to={`/item/${r.itemId}`}><Icon name="play" fill size={14} /> Watch</Link>
+    )
+  if (r.onServer && r.kind === 'movie') return <span className="pill">On the server</span>
+  if (req && req.status !== 'declined' && (req.mine || req.status === 'available')) return <RequestStatus r={req} compact={size === 'sm'} />
+  return (
+    <button className={`btn btn-primary${btn}`} onClick={onAsk}>
+      {req ? <><Icon name="heart" size={14} /> Me too</> : <><Icon name="plus" size={14} /> Request</>}
+    </button>
+  )
+}
+
+/** A TMDB title with what can be done with it: watch, see its request, or ask. Its poster opens its details. */
 export function RequestCard({ title: r, onAsk }: { title: RequestableTitle; onAsk: () => void }) {
   const req = r.request
   const soon = r.releaseDate && r.releaseDate > new Date().toISOString().slice(0, 10)
+  const [details, setDetails] = useState(false)
+  const frame = (
+    <div className="poster-frame">
+      {r.poster ? <img src={img(r.poster, 'w342')} alt="" loading="lazy" /> : <div className="poster-fallback">{r.title}</div>}
+      {req && req.people > 1 && (
+        <span className="request-votes" title={`${req.people} people want this`}>
+          <Icon name="heart" fill size={12} /> {req.people}
+        </span>
+      )}
+      {soon && <span className="request-soon">Coming {new Date(r.releaseDate + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>}
+    </div>
+  )
   return (
     <div className="poster-card request-card">
-      <button className="poster-link plain" onClick={r.itemId ? undefined : onAsk} aria-label={`Request ${r.title}`} disabled={!!r.itemId}>
-        <div className="poster-frame">
-          {r.poster ? <img src={img(r.poster, 'w342')} alt="" loading="lazy" /> : <div className="poster-fallback">{r.title}</div>}
-          {req && req.people > 1 && (
-            <span className="request-votes" title={`${req.people} people want this`}>
-              <Icon name="heart" fill size={12} /> {req.people}
-            </span>
-          )}
-          {soon && <span className="request-soon">Coming {new Date(r.releaseDate + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>}
-        </div>
-      </button>
+      {r.itemId ? (
+        <Link className="poster-link" to={`/item/${r.itemId}`} aria-label={r.title}>{frame}</Link>
+      ) : (
+        <button className="poster-link plain" onClick={() => setDetails(true)} aria-label={`About ${r.title}`}>{frame}</button>
+      )}
       <div className="card-title" title={r.title}>{r.title}</div>
       <div className="card-sub">{r.role ? r.role : [r.year, r.kind === 'show' ? 'Show' : 'Movie'].filter(Boolean).join(' · ')}</div>
       <div className="request-action">
-        {r.itemId ? (
-          <Link className="btn btn-glass btn-sm" to={`/item/${r.itemId}`}><Icon name="play" fill size={14} /> Watch</Link>
-        ) : r.onServer && r.kind === 'movie' ? (
-          <span className="pill">On the server</span>
-        ) : req && req.status !== 'declined' && (req.mine || req.status === 'available') ? (
-          <RequestStatus r={req} compact />
+        <TitleAction title={r} onAsk={onAsk} />
+      </div>
+      {details && (
+        <TitleDetails
+          title={r}
+          onClose={() => setDetails(false)}
+          onAsk={() => {
+            setDetails(false)
+            onAsk()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+const runtimeText = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`)
+
+/**
+ * What TMDB says about a title the server doesn't have: its summary,
+ * trailer, genres and cast, with the button to ask for it.
+ */
+export function TitleDetails({ title, onClose, onAsk }: { title: RequestableTitle; onClose: () => void; onAsk: () => void }) {
+  const { data: info, error } = useApi<RequestTitleInfo>(`/api/requests/title/${title.kind}/${title.tmdbId}`)
+  const [trailer, setTrailer] = useState(false)
+  // The card's copy knows the viewer's latest request; TMDB's knows the rest.
+  const t: RequestableTitle = { ...(info?.title ?? title), ...title, overview: info?.title.overview || title.overview }
+  const facts = [
+    t.year,
+    t.kind === 'show' ? (info?.seasons?.length ? `${info.seasons.length} season${info.seasons.length === 1 ? '' : 's'}` : 'Show') : 'Movie',
+    info?.runtime ? runtimeText(info.runtime) : '',
+    info?.genres?.slice(0, 3).join(', '),
+  ].filter(Boolean)
+  const backdrop = info?.backdrop
+  return (
+    <Modal title={t.title} onClose={onClose} wide>
+      <div className="title-details">
+        {trailer && info?.trailer ? (
+          <div className="video-embed">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${info.trailer}?autoplay=1&rel=0`}
+              title="Trailer"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+            />
+          </div>
         ) : (
-          <button className="btn btn-primary btn-sm" onClick={onAsk}>
-            {req ? <><Icon name="heart" size={14} /> Me too</> : <><Icon name="plus" size={14} /> Request</>}
-          </button>
+          backdrop && <div className="title-details-backdrop" style={{ backgroundImage: `url(${img(backdrop, 'w1280')})` }} />
+        )}
+        <div className="title-details-main">
+          {t.poster && <img className="title-details-poster" src={img(t.poster, 'w342')} alt="" />}
+          <div className="grow">
+            <div className="muted small">
+              {facts.join(' · ')}
+              {info?.rating ? <> · <Icon name="star" fill size={12} /> {info.rating.toFixed(1)}</> : null}
+            </div>
+            {info?.tagline && <p className="title-details-tagline">{info.tagline}</p>}
+            {t.overview ? <p>{t.overview}</p> : !info && !error ? <p className="muted">Loading…</p> : <p className="muted">No summary yet.</p>}
+            {info?.crew && info.crew.length > 0 && (
+              <p className="small">
+                {info.crew.map((c, i) => (
+                  <span key={c.name + c.role}>
+                    {i > 0 && ' · '}
+                    <span className="muted">{c.role}</span> <Link to={`/person?name=${encodeURIComponent(c.name)}`}>{c.name}</Link>
+                  </span>
+                ))}
+              </p>
+            )}
+            {error && <div className="notice warn">{error}</div>}
+            <div className="actions">
+              <TitleAction title={t} onAsk={onAsk} size="md" />
+              {info?.trailer && !trailer && (
+                <button className="btn btn-glass" onClick={() => setTrailer(true)}>
+                  <Icon name="film" size={18} /> Trailer
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        {info?.cast && info.cast.length > 0 && (
+          <div>
+            <div className="label">Cast</div>
+            <div className="title-details-cast">
+              {info.cast.map((c) => (
+                <Link key={c.name + c.role} className="title-details-person" to={`/person?name=${encodeURIComponent(c.name)}`}>
+                  {c.photo ? <img src={img(c.photo, 'w185')} alt="" loading="lazy" /> : <span className="title-details-noface"><Icon name="user" size={20} /></span>}
+                  <span className="small">{c.name}</span>
+                  {c.role && <span className="muted small">{c.role}</span>}
+                </Link>
+              ))}
+            </div>
+          </div>
         )}
       </div>
-    </div>
+    </Modal>
   )
 }
 
