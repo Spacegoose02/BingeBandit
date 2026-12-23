@@ -647,10 +647,11 @@ func (r *Relay) pull(s store.ChannelStream) error {
 	// back, so players have that much in hand.
 	quietMin := quietFor
 	r.target.Store(0)
-	if p, ok := body.(*procReader); ok && p.target > 0 {
-		r.target.Store(int64(p.target))
-		stall = max(stall, 2*p.target+stall/2)
-		limit += p.target.Seconds()
+	if p, ok := body.(interface{ hlsTarget() time.Duration }); ok && p.hlsTarget() > 0 {
+		target := p.hlsTarget()
+		r.target.Store(int64(target))
+		stall = max(stall, 2*target+stall/2)
+		limit += target.Seconds()
 		quietMin = stall // the stall timeout covers it
 	}
 	var last, maxGap atomic.Int64 // last data; the longest gap between data so far
@@ -750,12 +751,24 @@ func (m *Manager) openStream(ctx context.Context, url, userAgent string) (io.Rea
 			maps = []string{"-map", "0:v", "-map", "1:a"}
 		}
 	}
+	if userAgent == "" {
+		userAgent = "VLC/3.0.20 LibVLC/3.0.20" // what most IPTV providers expect
+	}
+	if audio == "" && isGoogleVideo(url) {
+		// Sound and picture in one playlist of TS segments, as YouTube
+		// serves live streams: followed directly, so its few seconds of
+		// window don't run out on ffmpeg (see ytFollower).
+		f, err := followYouTube(ctx, url, userAgent)
+		if err == nil {
+			return f, nil
+		}
+		if !errors.Is(err, errNotTSPlaylist) {
+			return nil, err
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
-	}
-	if userAgent == "" {
-		userAgent = "VLC/3.0.20 LibVLC/3.0.20" // what most IPTV providers expect
 	}
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := upstreamClient.Do(req)
@@ -816,6 +829,9 @@ type procReader struct {
 	stderr *syncBuffer
 	target time.Duration // an HLS upstream's segment length, when known
 }
+
+// hlsTarget is an HLS upstream's segment length, or 0.
+func (p *procReader) hlsTarget() time.Duration { return p.target }
 
 // defaultHLSTarget is the segment length assumed for an HLS upstream whose
 // playlist doesn't say (IPTV providers commonly use 6 to 10 seconds).
